@@ -16,6 +16,7 @@ app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 app.use(express.json({ limit: '2mb' }));
 app.use('/css', express.static(path.join(__dirname, 'public', 'css')));
 app.use('/img', express.static(path.join(__dirname, 'public', 'img')));
+app.use( '/js', express.static(path.join(__dirname, 'public', 'js')));
 
 app.use(
   session({
@@ -64,8 +65,12 @@ require('./src/lib/render').attach(app);
 
 // Routes
 // The Recruit-facing API sits outside the session-based pages: it carries its own token.
-app.use('/api', require('./src/routes/api'));
 
+// Session-based chatbot API must be mounted before the token-protected Recruit API.
+app.use('/api/chatbot', require('./src/routes/chatbot'));
+
+// Zoho Recruit API — retains its own API token protection.
+app.use('/api', require('./src/routes/api'));
 app.use('/', require('./src/routes/auth'));
 app.use('/', require('./src/routes/home'));
 app.use('/my-members', require('./src/routes/myMembers'));

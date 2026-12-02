@@ -33,6 +33,17 @@ const me = (req) => ({
 /** Sanghs beyond the ones a person leads: PSP ones for the PSP Approver, SS/SS1 for the LDP Admin. */
 const reachOf = (actor) => ({ psp: !!actor.isAdmin, ldp: !!actor.isLdpAdmin });
 
+// Return the Sanghs that this Admin is allowed to browse.
+async function getAdminProfileSanghs(actor) {
+  const allSanghs = await roleProfile.allSanghs();
+
+  return allSanghs.filter(
+    (sangh) =>
+      (actor.isAdmin && sangh.program === roleProfile.PROGRAM.PSP) ||
+      (actor.isLdpAdmin && sangh.program === roleProfile.PROGRAM.LDP),
+  );
+}
+
 /**
  * Who may write role profiles: anyone leading members (RP Creator, RP Approver, Pracharak),
  * plus the PSP Approver and the LDP Admin for the sanghs they oversee.
@@ -481,17 +492,35 @@ router.get('/create', async (req, res) => {
   });
 });
 
+
 router.post('/store', async (req, res) => {
   const actor = me(req);
+
+  // Chatbot requests JSON; normal browser forms use redirects.
+  const wantsJson =
+    req.is('application/json') ||
+    String(req.get('accept') || '').includes('application/json');
+
   const isDraft = req.body.action === 'draft';
 
-  const parsed = await validateSubmission(req.body, actor, null, null, req.t);
+  const parsed = await validateSubmission(
+    req.body, actor, null, null, req.t
+  );
+
   if (typeof parsed === 'string') {
+    if (wantsJson) {
+      return res.status(422).json({
+        success: false,
+        message: parsed,
+      });
+    }
+
     req.session.flashError = parsed;
     return res.redirect('/role-profiles/create');
   }
 
   const approver = await approverFor(actor.code, parsed.program);
+
   const header = {
     designation_name: parsed.designation,
     designation_id: await designationId(parsed.designation),
@@ -500,28 +529,50 @@ router.post('/store', async (req, res) => {
     mission: parsed.mission,
     measure_from: parsed.measure_from,
     program: parsed.program,
-    status: isDraft ? S.DRAFT : (approver.code !== '' ? S.PENDING_SEVAK : S.PENDING_ADMIN),
+    status: isDraft
+      ? S.DRAFT
+      : (approver.code !== '' ? S.PENDING_SEVAK : S.PENDING_ADMIN),
     created_by: actor.code,
     created_by_name: actor.name,
     rp_approver_code: approver.code,
     rp_approver_name: approver.name,
   };
 
-  const id = await roleProfile.createProfile(header, parsed.outcomes, parsed.attributes);
+  const id = await roleProfile.createProfile(
+    header, parsed.outcomes, parsed.attributes
+  );
 
   await history.log(id, history.ACTION.CREATED, actor);
+
   if (isDraft) {
     await history.log(id, history.ACTION.DRAFT_SAVED, actor);
   } else {
-    await history.log(id, history.ACTION.SUBMITTED, actor, routeNote(approver, header));
+    await history.log(
+      id, history.ACTION.SUBMITTED, actor, routeNote(approver, header)
+    );
     await notifyPending(header, id, approver, actor);
   }
 
-  req.session.flashSuccess = isDraft
+  const successMessage = isDraft
     ? req.t('Saved as a draft. Submit it for approval when you are ready.')
     : submittedMessage(approver, header, req.t);
-  res.redirect(`/role-profiles/${id}`);
+
+  const profileUrl = `/role-profiles/${id}`;
+
+  if (wantsJson) {
+    return res.json({
+      success: true,
+      message: successMessage,
+      id,
+      url: profileUrl,
+    });
+  }
+
+  req.session.flashSuccess = successMessage;
+  return res.redirect(profileUrl);
 });
+
+
 
 /** Why someone may not edit, worded for where the profile stands. */
 function cannotEditMessage(profile, t) {
@@ -846,7 +897,16 @@ router.post('/:id(\\d+)/assign-members', async (req, res) => {
 
   const raw = req.body['emp_codes'] || req.body['emp_codes[]'] || [];
   const codes = (Array.isArray(raw) ? raw : [raw]).map(String);
-  const added = await roleProfile.assignMembers(id, codes, actor);
+  let added;
+
+try {
+  added = await roleProfile.assignMembers(id, codes, actor);
+} catch (err) {
+  console.error('Assign members error:', err);
+
+  req.session.flashError = req.t(err.message || 'Unable to assign members.');
+  return res.redirect(`/role-profiles/${id}`);
+}
 
   if (!added.length) {
     req.session.flashError = req.t('Select at least one member to assign.');
@@ -869,6 +929,154 @@ router.post('/:id(\\d+)/assign-members', async (req, res) => {
 
   req.session.flashSuccess = req.t.n('{n} member assigned to this role profile.', '{n} members assigned to this role profile.', added.length);
   res.redirect(`/role-profiles/${id}`);
+});
+
+router.post("/assignment/submit", async (req, res) => {
+  try {
+    const actor = {
+      code: req.session.emp_code || "",
+      name: req.session.emp_name || "",
+      isAdmin: !!req.session.is_admin,
+      isLdpAdmin: !!req.session.is_ldp_admin,
+    };
+
+    if (!actor.code) {
+      return res.status(401).json({
+        success: false,
+        message: "Please log in again.",
+      });
+    }
+
+    if (!actor.isAdmin && !actor.isLdpAdmin) {
+      return res.status(403).json({
+        success: false,
+        message: "You do not have permission to assign members.",
+      });
+    }
+
+    const profileId = Number(req.body.profile_id);
+    const rawCodes = req.body.emp_codes;
+    const codes = Array.isArray(rawCodes)
+      ? rawCodes
+      : rawCodes
+        ? [rawCodes]
+        : [];
+
+    if (!Number.isInteger(profileId) || profileId <= 0 || !codes.length) {
+      return res.status(400).json({
+        success: false,
+        message: "Select a Role Profile and at least one employee.",
+      });
+    }
+
+    // Revalidate the Role Profile and admin permissions.
+    const profiles = await roleProfile.visibleTo(
+      actor.code,
+      actor.isAdmin,
+      actor.isLdpAdmin
+    );
+
+    const profile = profiles.find(
+      (item) => Number(item.id) === profileId
+    );
+
+    if (
+      !profile ||
+      !roleProfile.isLive(profile) ||
+      !roleProfile.isFinalApprover(
+        profile,
+        actor.isAdmin,
+        actor.isLdpAdmin
+      )
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "This Role Profile is not eligible for assignment.",
+      });
+    }
+
+    // Revalidate the selected Sangh is accessible to this admin.
+    const allowedSanghs = await getAdminProfileSanghs(actor);
+
+    const selectedSangh = allowedSanghs.find(
+      (sangh) =>
+        String(sangh.sangh_code).trim() ===
+        String(profile.sangh_code).trim()
+    );
+
+    if (!selectedSangh) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not authorised to assign members to this Sangh.",
+      });
+    }
+
+    // Transactional model validation and insertion.
+    const added = await roleProfile.assignChatbotMembers(
+      profileId,
+      codes,
+      actor
+    );
+
+    if (!added.length) {
+      return res.status(400).json({
+        success: false,
+        message: "No employees were assigned.",
+      });
+    }
+
+    // Preserve the existing Role Profile assignment history.
+    const who = added
+      .map((member) => `${member.name} (${member.emp_code})`)
+      .join(", ");
+
+    await history.log(
+      profileId,
+      history.ACTION.ASSIGNED,
+      actor,
+      `Assigned to ${who}`
+    );
+
+    // Preserve the existing notifications.
+    const what = `${profile.designation_name} (${profile.sangh_name})`;
+
+    await notification.notify(
+      added.map((member) => member.emp_code),
+      notification.TYPE.APPROVED,
+      "A role profile was assigned to you",
+      `"${what}" now applies to you.`,
+      `role-profiles/${profileId}`,
+      profileId,
+      actor.code
+    );
+
+    await notification.notify(
+      [
+        ...await leadersOf(added.map((member) => member.emp_code)),
+        profile.created_by,
+      ],
+      notification.TYPE.INFO,
+      "Members assigned to a role profile",
+      `${actor.name} assigned "${what}" to ${nameList(added)}.`,
+      `role-profiles/${profileId}`,
+      profileId,
+      actor.code
+    );
+
+    return res.json({
+      success: true,
+      message: `${added.length} member(s) assigned successfully.`,
+      assigned: added,
+    });
+
+  } catch (error) {
+    console.error("Chatbot assignment submission error:", error);
+
+    return res.status(400).json({
+      success: false,
+      message: error.message || "Unable to assign selected employees.",
+    });
+  }
 });
 
 router.post('/:id(\\d+)/unassign-member', async (req, res) => {
@@ -930,63 +1138,93 @@ const upload = multer({
  * is saved here — the creator picks the designation, checks what came across, and submits
  * it the usual way.
  */
+
 router.post('/import', (req, res) => {
+  const wantsJson = req.get('Accept')?.includes('application/json');
+
+  const back = '/role-profiles/create';
+
+  const handleError = (message, status = 400) => {
+    if (wantsJson) {
+      return res.status(status).json({
+        success: false,
+        message: req.t(message),
+      });
+    }
+
+    req.session.flashError = req.t(message);
+    return res.redirect(back);
+  };
+
   upload.single('sheet')(req, res, async (uploadError) => {
-    const back = '/role-profiles/create';
-    if (uploadError) {
-      req.session.flashError = uploadError.code === 'LIMIT_FILE_SIZE'
-        ? req.t('That file is larger than 3 MB.')
-        : req.t(uploadError.message);
-      return res.redirect(back);
-    }
-    // The token travelled inside the multipart body, so it can only be checked now.
-    if (!mw.verifyToken(req)) {
-      res.status(403);
-      return res.send(req.t('The action you requested is not allowed. (CSRF)'));
-    }
-    if (!req.file) {
-      req.session.flashError = req.t('Choose an .xlsx file to read.');
-      return res.redirect(back);
-    }
-    if (!(await canCreate(req))) {
-      req.session.flashError = req.t('Only someone with members can write a role profile.');
-      return res.redirect('/role-profiles');
-    }
+    try {
+      if (uploadError) {
+        return handleError(
+          uploadError.code === 'LIMIT_FILE_SIZE'
+            ? 'That file is larger than 3 MB.'
+            : uploadError.message
+        );
+      }
 
-    const parsed = await importer.parse(req.file.buffer, { sheet: String(req.body.sheet || '').trim(), t: req.t });
-    if (parsed.error) {
-      req.session.flashError = parsed.error;
-      return res.redirect(back);
-    }
+      if (!mw.verifyToken(req)) {
+        if (wantsJson) {
+          return res.status(403).json({
+            success: false,
+            message: req.t('The action you requested is not allowed. (CSRF)'),
+          });
+        }
 
-    // Shaped like a profile so the form seeds itself the same way a clone does.
-    const draft = {
-      id: null,
-      // Chosen at the top of the Create form before the sheet was read.
-      designation_name: String(req.body.designation_name || '').trim(),
-      sangh_code: String(req.body.sangh_code || ''),
-      mission: parsed.mission,
-      measure_from: parsed.measureFrom || null,
-      outcomes: parsed.outcomes,
-      attributes: parsed.attributes.map((a, i) => ({
-        attribute_no: i + 1,
-        attribute: a.attribute,
-        assessment: a.assessment || '',
-        measures: a.measures || ['', '', ''],
-        attribute_weight: a.weight === null ? '' : a.weight,
-        skills: a.skills.map((sk) => ({
-          tech_skill: sk.skill,
-          tech_weight: sk.weight === null ? '' : sk.weight,
-          outcome_links: sk.outcomes || '',
+        res.status(403);
+        return res.send(req.t('The action you requested is not allowed. (CSRF)'));
+      }
+
+      if (!req.file) {
+        return handleError('Choose an .xlsx file to read.');
+      }
+
+      if (!(await canCreate(req))) {
+        if (wantsJson) {
+          return res.status(403).json({
+            success: false,
+            message: req.t('Only someone with members can write a role profile.'),
+          });
+        }
+
+        req.session.flashError = req.t('Only someone with members can write a role profile.');
+        return res.redirect('/role-profiles');
+      }
+
+      const parsed = await importer.parse(req.file.buffer, {
+        sheet: String(req.body.sheet || '').trim(),
+        t: req.t,
+      });
+
+      if (parsed.error) {
+        return handleError(parsed.error);
+      }
+
+      const draft = {
+        id: null,
+        designation_name: String(req.body.designation_name || '').trim(),
+        sangh_code: String(req.body.sangh_code || ''),
+        mission: parsed.mission,
+        measure_from: parsed.measureFrom || null,
+        outcomes: parsed.outcomes,
+        attributes: parsed.attributes.map((a, i) => ({
+          attribute_no: i + 1,
+          attribute: a.attribute,
+          assessment: a.assessment || '',
+          measures: a.measures || ['', '', ''],
+          attribute_weight: a.weight === null ? '' : a.weight,
+          skills: a.skills.map((sk) => ({
+            tech_skill: sk.skill,
+            tech_weight: sk.weight === null ? '' : sk.weight,
+            outcome_links: sk.outcomes || '',
+          })),
         })),
-      })),
-    };
+      };
 
-    const data = await formData(req, null);
-    await res.page('role_profiles/form', {
-      ...data,
-      profile: draft,
-      imported: {
+      const imported = {
         file: req.file.originalname,
         sheet: parsed.sheet,
         sheets: parsed.sheets || [],
@@ -995,16 +1233,48 @@ router.post('/import', (req, res) => {
         skills: parsed.skillCount,
         outcomes: parsed.outcomes.length,
         warnings: parsed.warnings,
-      },
-      title: req.t('Import Role Profile — Pakka Role Profile'),
-      pageTitle: req.t('Import from Excel'),
-      activeNav: 'role-profiles',
-    });
+      };
+
+      // Chatbot request: return JSON instead of HTML.
+      if (wantsJson) {
+        return res.json({
+          success: true,
+          profile: draft,
+          imported,
+        });
+      }
+
+      // Normal browser request: preserve the existing HTML form.
+      const data = await formData(req, null);
+
+      return res.page('role_profiles/form', {
+        ...data,
+        profile: draft,
+        imported,
+        title: req.t('Import Role Profile — Pakka Role Profile'),
+        pageTitle: req.t('Import from Excel'),
+        activeNav: 'role-profiles',
+      });
+
+    } catch (error) {
+      console.error('Role Profile import error:', error);
+
+      if (wantsJson) {
+        return res.status(500).json({
+          success: false,
+          message: 'Unable to import the Role Profile. Please try again.',
+        });
+      }
+
+      req.session.flashError = 'Unable to import the Role Profile. Please try again.';
+      return res.redirect(back);
+    }
   });
 });
 
+
 /** A filled-in example of the Excel format, to start a sheet from. */
-router.get('/import/sample', async (req, res) => {
+router.get('/import/sample', async (_req, res) => {
   const buffer = await sampleSheet.build();
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition', 'attachment; filename="Role profile - sample.xlsx"');
