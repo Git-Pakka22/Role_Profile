@@ -1163,6 +1163,7 @@ router.post('/import', (req, res) => {
           });
         }
 
+        
         res.status(403);
         return res.send(req.t('The action you requested is not allowed. (CSRF)'));
       }
@@ -1192,8 +1193,10 @@ router.post('/import', (req, res) => {
         return handleError(parsed.error);
       }
 
+      // Shaped like a profile so the form seeds itself the same way a clone does.
       const draft = {
         id: null,
+        // Chosen at the top of the Create form before the sheet was read.
         designation_name: String(req.body.designation_name || '').trim(),
         sangh_code: String(req.body.sangh_code || ''),
         mission: parsed.mission,
@@ -1212,6 +1215,8 @@ router.post('/import', (req, res) => {
           })),
         })),
       };
+
+  
 
       const imported = {
         file: req.file.originalname,

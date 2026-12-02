@@ -215,46 +215,64 @@
                 </div>
             <% } %>
 
-            <% if (profile.attributes.length) { %>
-                <div class="rp-section">
-                    <h3><i class="mdi mdi-format-list-numbered"></i> <%= t("Technical Skills & Attributes") %></h3>
-                    <% profile.attributes.forEach(a => { %>
-                        <div class="rp-attr">
-                            <div class="rp-attr-top">
-                                <div><div class="rp-attr-name"><%= a.attribute_no %>. <%= tc(a.attribute) %></div></div>
-                                <% if (a.attribute_weight !== null && a.attribute_weight !== '') { %>
-                                    <span class="rp-weight"><%= trim2(a.attribute_weight) %></span>
-                                <% } %>
-                            </div>
-                           <% a.skills.forEach(s => { %>
-    <div class="rp-skill">
-        <span><%= tc(s.tech_skill) %><% otags(s.outcome_links).forEach(n => { %> <span class="rp-otag" title="<%= profile.outcomes[n - 1] ? tc(profile.outcomes[n - 1]) : '' %>">O<%= n %></span><% }) %></span>
-        <% if (s.tech_weight !== null && s.tech_weight !== '') { %>
-            <span class="w"><%= trim2(s.tech_weight) %></span>
-        <% } %>
-    </div>
-<% }) %>
+            
+<% if (profile.attributes.length) { %>
+    <div class="rp-section">
+        <h3><i class="mdi mdi-format-list-numbered"></i> <%= t("Technical Skills & Attributes") %></h3>
 
-<% if ((a.measures || []).some(m => String(m || '').trim())) { %>
-    <div class="rp-measures">
-        <div class="rp-measures-title">Measurable Targets</div>
-        <% (a.measures || []).forEach((measure, index) => { %>
-            <% if (String(measure || '').trim()) { %>
-                <div class="rp-measure-row">
-                    <strong>Year <%= index + 1 %>:</strong>
-                    <span><%= tc(measure) %></span>
+        <% profile.attributes.forEach(a => { %>
+            <div class="rp-attr">
+                <div class="rp-attr-top">
+                    <div>
+                        <div class="rp-attr-name">
+                            <%= a.attribute_no %>. <%= tc(a.attribute) %>
+                        </div>
+                    </div>
+
+                    <% if (a.attribute_weight !== null && a.attribute_weight !== '') { %>
+                        <span class="rp-weight"><%= trim2(a.attribute_weight) %></span>
+                    <% } %>
                 </div>
-            <% } %>
+
+                <% a.skills.forEach(s => { %>
+                    <div class="rp-skill">
+                        <span>
+                            <%= tc(s.tech_skill) %>
+                            <% otags(s.outcome_links).forEach(n => { %>
+                                <span class="rp-otag" title="<%= profile.outcomes[n - 1] ? tc(profile.outcomes[n - 1]) : '' %>">O<%= n %></span>
+                            <% }) %>
+                        </span>
+
+                        <% if (s.tech_weight !== null && s.tech_weight !== '') { %>
+                            <span class="w"><%= trim2(s.tech_weight) %></span>
+                        <% } %>
+                    </div>
+                <% }) %>
+
+                <% if ((a.measures || []).some(m => String(m || '').trim())) { %>
+                    <div class="rp-measures">
+                        <div class="rp-measures-title">Measurable Targets</div>
+
+                        <% (a.measures || []).forEach((measure, index) => { %>
+                            <% if (String(measure || '').trim()) { %>
+                                <div class="rp-measure-row">
+                                    <strong>Year <%= index + 1 %>:</strong>
+                                    <span><%= tc(measure) %></span>
+                                </div>
+                            <% } %>
+                        <% }) %>
+                    </div>
+                <% } %>
+            </div>
         <% }) %>
     </div>
 <% } %>
-                        </div>
-                    <% }) %>
-                </div>
-            <% } %>
-        </div>
+</div>
+</div>
+</div>
 
-        <% if (live) { %>
+<% if (live) { %>
+
         <div class="rp-tab-panel" data-panel="members" hidden>
             <div class="rp-note-scope">
                 <i class="mdi mdi-information-outline"></i>

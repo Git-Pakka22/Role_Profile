@@ -72,97 +72,115 @@
 
     <div class="rps-tablewrap">
         <table class="rps-table">
+            
+            <% const years = measureLabels(profile.measure_from);
+               const rs = hasMeasures ? ' rowspan="2"' : ''; %>
+
             <thead>
                 <tr>
-                    <th class="c"><%= t("SN") %></th>
-                    <th><%= t("Technical Skills") %></th>
-                    <th><%= t("Attribute") %></th>
+                    <th class="c"<%- rs %>><%= t("SN") %></th>
+                    <th<%- rs %>><%= t("Technical Skills") %></th>
+                    <th<%- rs %>><%= t("Attribute") %></th>
+
                     <% if (hasMeasures) { %>
-                    <th><%= t("Year 1 Target") %></th>
-                        <th><%= t("Year 2 Target") %></th>
-                            <th><%= t("Year 3 Target") %></th>
-                            <% } %>
-                    <th class="c"><%= t("Weightage") %></th>
-                    <th class="c"><%= t("Sub-Weightage") %></th>
-                    <% if (hasMechanism) { %><th><%= t("Assessment Mechanism") %></th><% } %>
+                        <th class="c" colspan="3">
+                            <%= t("Outcomes Measurability") %>
+                            (<%= measureSpan(profile.measure_from) %>)
+                        </th>
+                    <% } %>
+
+                    <th class="c"<%- rs %>><%= t("Weightage") %></th>
+                    <th class="c"<%- rs %>><%= t("Sub-Weightage") %></th>
+
+                    <% if (hasMechanism) { %>
+                        <th<%- rs %>><%= t("Assessment Mechanism") %></th>
+                    <% } %>
                 </tr>
+
+                <% if (hasMeasures) { %>
+                    <tr>
+                        <% years.forEach(y => { %>
+                            <th class="c"><%= y %></th>
+                        <% }) %>
+                    </tr>
+                <% } %>
             </thead>
-            
-<tbody>
-    <% if (!attributes.length) { %>
-        <tr>
-            <td colspan="<%= totalCols %>" class="rps-empty">
-                <%= t("No skills written yet.") %>
-            </td>
-        </tr>
-    <% } %>
 
-    <% attributes.forEach((a, i) => {
-        const skills = a.skills.length
-            ? a.skills
-            : [{ tech_skill: '', tech_weight: null }];
-        const span = skills.length;
-    %>
-        <% skills.forEach((k, j) => { %>
-            <tr class="<%= j === 0 ? 'rps-first' : '' %>">
-
-                <% if (j === 0) { %>
-                    <td class="c rps-sn" rowspan="<%= span %>">
-                        <%= i + 1 %>
-                    </td>
-
-                    <td class="rps-skill" rowspan="<%= span %>">
-                        <%= tc(a.attribute) %>
-                    </td>
-                <% } %>
-
-                <!-- Attribute / Technical Skill Name -->
-                <td>
-                    <%= k.tech_skill ? tc(k.tech_skill) : '—' %>
-                </td>
-
-                <!-- Yearly Targets -->
-                <% if (hasMeasures && j === 0) { %>
-                    <% [0, 1, 2].forEach((index) => { %>
-                        <td class="rps-measure" rowspan="<%= span %>">
-                            <%= (a.measures || [])[index]
-                                ? tc(a.measures[index])
-                                : '—' %>
+            <tbody>
+                <% if (!attributes.length) { %>
+                    <tr>
+                        <td colspan="<%= totalCols %>" class="rps-empty">
+                            <%= t("No skills written yet.") %>
                         </td>
+                    </tr>
+                <% } %>
+
+                <% attributes.forEach((a, i) => {
+                    const skills = a.skills.length
+                        ? a.skills
+                        : [{ tech_skill: '', tech_weight: null }];
+                    const span = skills.length;
+                %>
+
+                    <% skills.forEach((k, j) => { %>
+                        <tr class="<%= j === 0 ? 'rps-first' : '' %>">
+
+                            <% if (j === 0) { %>
+                                <td class="c rps-sn" rowspan="<%= span %>">
+                                    <%= i + 1 %>
+                                </td>
+
+                                <td class="rps-skill" rowspan="<%= span %>">
+                                    <%= tc(a.attribute) %>
+                                </td>
+                            <% } %>
+
+                            <td>
+                                <%= k.tech_skill ? tc(k.tech_skill) : '—' %>
+                            </td>
+
+                            <% if (hasMeasures && j === 0) { %>
+                                <% (a.measures || ['', '', '']).forEach(m => { %>
+                                    <td class="rps-measure" rowspan="<%= span %>">
+                                        <%= String(m || '').trim() ? tc(m) : '—' %>
+                                    </td>
+                                <% }) %>
+                            <% } %>
+
+                            <% if (j === 0) { %>
+                                <td class="c rps-weight" rowspan="<%= span %>">
+                                    <%= num(a.attribute_weight) %>
+                                </td>
+                            <% } %>
+
+                            <td class="c">
+                                <%= k.tech_weight == null || k.tech_weight === ''
+                                    ? '—'
+                                    : num(k.tech_weight) %>
+                            </td>
+
+                            <% if (hasMechanism && j === 0) { %>
+                                <td rowspan="<%= span %>">
+                                    <%= a.assessment ? tc(a.assessment) : '—' %>
+                                </td>
+                            <% } %>
+
+                        </tr>
                     <% }) %>
-                <% } %>
-
-                <% if (j === 0) { %>
-                    <td class="c rps-weight" rowspan="<%= span %>">
-                        <%= num(a.attribute_weight) %>
-                    </td>
-                <% } %>
-
-                <td class="c">
-                    <%= k.tech_weight == null || k.tech_weight === ''
-                        ? '—'
-                        : num(k.tech_weight) %>
-                </td>
-
-                <% if (hasMechanism && j === 0) { %>
-                    <td rowspan="<%= span %>">
-                        <%= a.assessment ? tc(a.assessment) : '—' %>
-                    </td>
-                <% } %>
-
-            </tr>
-        <% }) %>
-    <% }) %>
-</tbody>
+                <% }) %>
+            </tbody>
 
             <tfoot>
                 <tr>
-                    <td colspan="<%= leadingCols %>"><%= t("Total") %></td>
+                    <td colspan="<%= leadingCols %>">
+                        <%= t("Total") %>
+                    </td>
                     <td class="c"><%= num(totalWeight) %></td>
                     <td class="c"><%= num(subTotal) %></td>
                     <% if (hasMechanism) { %><td></td><% } %>
                 </tr>
             </tfoot>
+
         </table>
     </div>
 </article>
