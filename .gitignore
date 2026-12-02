@@ -19,3 +19,9 @@ writable/
 .DS_Store
 ._*
 **/._*
+
+# Backup files and folders
+*.backup
+*.backup_*
+*.local-backup.*
+chatbot_backup/
