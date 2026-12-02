@@ -863,5 +863,11 @@ module.exports = {
   "Each skill gets a measurable target for each of these three years.": "हर स्किल के लिए इन तीनों वर्षों में से हर वर्ष का मापने योग्य लक्ष्य लिखें।",
   "Outcomes Measurability": "परिणाम मापन",
   "Measurable target for this year": "इस वर्ष का मापने योग्य लक्ष्य",
-  "Leaders of this sangh": "इस संघ के लीडर"
+  "Leaders of this sangh": "इस संघ के लीडर",
+  "Open positions are listed at the end: the person who held them is no longer active, so they are not members.": "खाली पद सबसे नीचे दिखाए गए हैं: जो व्यक्ति इन पर था वह अब सक्रिय नहीं है, इसलिए ये मेंबर नहीं हैं।",
+  "Open position": "खाली पद",
+  "Open positions": "खाली पद",
+  "{n} open position": "{n} खाली पद",
+  "{n} open positions": "{n} खाली पद",
+  "Previously held by {name}": "पहले {name} के पास था"
 };

@@ -97,9 +97,25 @@ async function membersOfSangh(sanghCode) {
  * profile: a member there is listed only for their RP Creator, not for someone who is merely
  * their RP Approver or Pracharak. Elsewhere all three roles count.
  */
-async function membersLedBy(empCode, personName = '') {
+/**
+ * `includeOpen` also returns the rows whose person is no longer active (status other than
+ * active): the position still points at this leader but nobody holds it — the My Members
+ * page shows those as open positions. It also takes in everyone whose leader_id or reportto
+ * is this person (not themselves), since an open position is often linked only that way;
+ * and every no-longer-active row of the sanghs whose active members this person leads (as
+ * RP Approver or RP Creator) — a leaver's leader_id often still names a leader who has left
+ * too, or was never filled in.
+ * Without it, only active members linked by role, as before.
+ */
+async function membersLedBy(empCode, personName = '', { includeOpen = false } = {}) {
+  // The sanghs this person leads: where their active members are.
+  const mySanghs = includeOpen ? (await db.query(
+    `SELECT DISTINCT TRIM(sangh_code) AS s FROM tbl_employee
+     WHERE status = ? AND TRIM(COALESCE(sangh_code, '')) <> '' AND (rp_approver_code = ? OR rp_creator_code = ?)`,
+    [STATUS_ACTIVE, empCode, empCode])).map((r) => r.s) : [];
   return db.query(
-    `SELECT e.emp_id, e.emp_code, e.name, e.sangh_code, e.sangh_name,
+    `SELECT e.emp_id, e.emp_code, e.name, e.sangh_code, e.sangh_name, e.designation, e.status,
+            (e.status = ?) AS is_active,
             e.email_id, e.phone, e.grade,
             e.rp_approver_code, e.rp_approver_name,
             e.rp_creator_code, e.rp_creator_name,
@@ -109,7 +125,7 @@ async function membersLedBy(empCode, personName = '') {
             (e.pracharak_code = ?
              OR (TRIM(e.pracharak_code) = '' AND ? <> '' AND e.pracharak_name = ?)) AS is_my_pracharak
      FROM tbl_employee e
-     WHERE e.status = ?
+     WHERE ${includeOpen ? '1 = 1' : 'e.status = ?'}
        AND (
              (${scope.sqlCondition('e')} AND (
                   e.rp_approver_code = ?
@@ -118,11 +134,16 @@ async function membersLedBy(empCode, personName = '') {
                OR (TRIM(e.pracharak_code) = '' AND ? <> '' AND e.pracharak_name = ?)
              ))
           OR (${scope.excludedSanghCondition('e')} AND e.rp_creator_code = ?)
+          ${includeOpen ? 'OR (e.emp_code <> ? AND (TRIM(e.leader_id) = ? OR TRIM(e.reportto) = ?))' : ''}
+          ${includeOpen && mySanghs.length ? 'OR (e.status <> ? AND TRIM(e.sangh_code) IN (?))' : ''}
        )
-     ORDER BY TRIM(e.name) = '' ASC, e.sangh_name ASC, e.name ASC`,
-    [empCode, empCode, empCode, personName, personName,
-     STATUS_ACTIVE,
-     empCode, empCode, empCode, personName, personName, empCode]
+     ORDER BY e.status <> ? ASC, TRIM(e.name) = '' ASC, e.sangh_name ASC, e.name ASC`,
+    [STATUS_ACTIVE, empCode, empCode, empCode, personName, personName,
+     ...(includeOpen ? [] : [STATUS_ACTIVE]),
+     empCode, empCode, empCode, personName, personName, empCode,
+     ...(includeOpen ? [empCode, empCode, empCode] : []),
+     ...(includeOpen && mySanghs.length ? [STATUS_ACTIVE, mySanghs] : []),
+     STATUS_ACTIVE]
   );
 }
 
