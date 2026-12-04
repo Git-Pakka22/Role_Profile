@@ -1537,9 +1537,12 @@ router.get('/:id(\\d+)', async (req, res) => {
   // Live on its version in force — also while an update is going for approval.
   const live = roleProfile.isLive(profile);
   const fy = await financialYear.current();
+  // Someone reading it only as a teammate (or as someone the holder reports to) sees the
+  // role profile itself, not anyone's assessment scores.
+  const showScores = await roleProfile.canViewDirect(profile, actor.code, actor.isAdmin, actor.isLdpAdmin);
 
   const assessments = {};
-  if (live) {
+  if (live && showScores) {
     for (const a of await assessment.forProfile(id, fy)) assessments[a.emp_code] = a;
   }
 
@@ -1588,8 +1591,10 @@ router.get('/:id(\\d+)', async (req, res) => {
     canEdit: roleProfile.canEdit(profile, actor.code, actor.isAdmin, actor.isLdpAdmin),
     canEditHindi: canEditHindi(profile, actor),
     hindiStatus: canEditHindi(profile, actor) ? await translation.status(id) : null,
-    history: await history.forProfile(id),
+    history: (await history.forProfile(id))
+      .filter((h) => showScores || h.action !== history.ACTION.ASSESSED),
     historyMeta: history.META,
+    showScores,
     statusLabels: roleProfile.STATUS_LABELS,
     S,
     tab: String(req.query.tab || ''),

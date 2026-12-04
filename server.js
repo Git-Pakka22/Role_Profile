@@ -73,7 +73,9 @@ app.use('/api/chatbot', require('./src/routes/chatbot'));
 app.use('/api', require('./src/routes/api'));
 app.use('/', require('./src/routes/auth'));
 app.use('/', require('./src/routes/home'));
-app.use('/my-members', require('./src/routes/myMembers'));
+app.use('/team-members', require('./src/routes/teamMembers'));
+// The page's old address, kept for bookmarks.
+app.get('/my-members', (req, res) => res.redirect(301, '/team-members'));
 app.use('/notifications', require('./src/routes/notifications'));
 app.use('/role-profiles/:id(\\d+)/assess', require('./src/routes/assess'));
 app.use('/role-profiles', require('./src/routes/roleProfiles'));

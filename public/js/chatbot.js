@@ -497,10 +497,11 @@
           icon: "❓",
           questions: [
             {
-              q: "Why don't members appear under My Members?",
-              keywords: ["my members", "sanghrakshak", "member list"],
+              q: "Who appears under Team Members?",
+              keywords: ["team members", "my members", "my team", "member list", "sanghrakshak"],
               a: [
-                "In LDP Sanghs, a member appears under My Members only for their RP Creator. Being their RP Approver alone is not sufficient.",
+                "Team Members lists your team: your leaders, the people you lead, your teammates (everyone your leader leads), and everyone who shares one of your sangh codes (Sangh or Sangh 2). LDP Sanghs are included.",
+                "Use View Role Profile next to a person to read the role profile that applies to them. Assessment scores stay with the author and the approvers.",
               ],
             },
             {
@@ -685,10 +686,11 @@
           icon: "❓",
           questions: [
             {
-              q: "Members, My Members में क्यों नहीं दिखते?",
-              keywords: ["my members", "member", "संघरक्षक"],
+              q: "Team Members में कौन दिखता है?",
+              keywords: ["team members", "my members", "टीम", "member", "संघरक्षक"],
               a: [
-                "LDP Sangh में Member केवल अपने RP Creator को My Members में दिखाई देता है। केवल RP Approver होना पर्याप्त नहीं है।",
+                "Team Members में आपकी टीम दिखती है: आपके लीडर, जिनके आप लीडर हैं, आपके साथी (जिन सबके लीडर आपके लीडर हैं), और वे सब जिनका कोई Sangh code (Sangh या Sangh 2) आपसे मिलता है। LDP Sangh भी शामिल हैं।",
+                "किसी के आगे View Role Profile दबाकर उनकी Role Profile पढ़ें। असेसमेंट के स्कोर केवल लेखक और अप्रूवर देखते हैं।",
               ],
             },
             {

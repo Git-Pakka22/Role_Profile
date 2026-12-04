@@ -1,5 +1,6 @@
 'use strict';
 const db = require('../lib/db');
+const scope = require('../lib/scope');
 const employee = require('./employee');
 
 const ACTIVE = employee.STATUS_ACTIVE;
@@ -19,7 +20,7 @@ async function memberCandidates() {
   return db.query(
     `SELECT e.emp_code, e.name, e.sangh_code, e.sangh_name, e.designation
      FROM tbl_employee e
-     WHERE e.status = ? AND TRIM(e.name) <> '' AND TRIM(e.emp_code) <> ''
+     WHERE e.status = ? AND TRIM(e.name) <> '' AND ${scope.personCondition('e')}
      ORDER BY TRIM(e.name) ASC`,
     [ACTIVE]
   );
@@ -73,6 +74,7 @@ async function sanghHeadMap() {
      JOIN tbl_employee h ON h.emp_code IN (TRIM(m.leader_id), TRIM(m.reportto))
      WHERE m.status = ? AND h.status = ?
        AND TRIM(COALESCE(m.sangh_code, '')) <> '' AND TRIM(h.name) <> ''
+       AND ${scope.personCondition('m')} AND ${scope.personCondition('h')}
        AND TRIM(COALESCE(h.sangh_code, '')) <> TRIM(m.sangh_code)`,
     [ACTIVE, ACTIVE]
   );

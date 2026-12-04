@@ -126,6 +126,7 @@ async function membersLedBy(empCode, personName = '', { includeOpen = false } = 
              OR (TRIM(e.pracharak_code) = '' AND ? <> '' AND e.pracharak_name = ?)) AS is_my_pracharak
      FROM tbl_employee e
      WHERE ${includeOpen ? '1 = 1' : 'e.status = ?'}
+       AND ${scope.personCondition('e')}
        AND (
              (${scope.sqlCondition('e')} AND (
                   e.rp_approver_code = ?

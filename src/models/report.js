@@ -1,5 +1,6 @@
 'use strict';
 const db = require('../lib/db');
+const scope = require('../lib/scope');
 const roleProfile = require('./roleProfile');
 const employee = require('./employee');
 
@@ -46,7 +47,7 @@ async function enrich(profiles, financialYear) {
      WHERE role_profile_id IN (?) GROUP BY role_profile_id`, [ids])).map((r) => [Number(r.id), r]));
   const members = new Map((await db.query(
     `SELECT m.role_profile_id id, COUNT(*) n FROM rp_role_profile_members m
-     JOIN tbl_employee e ON e.emp_code = m.emp_code AND e.status = ?
+     JOIN tbl_employee e ON e.emp_code = m.emp_code AND e.status = ? AND ${scope.personCondition('e')}
      WHERE m.role_profile_id IN (?) GROUP BY m.role_profile_id`, [employee.STATUS_ACTIVE, ids])).map((r) => [Number(r.id), Number(r.n)]));
   const assessed = new Map((await db.query(
     `SELECT role_profile_id id, COUNT(*) n FROM rp_assessments

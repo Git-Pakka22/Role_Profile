@@ -53,11 +53,10 @@
                     <div class="rp-nav-section"><%= t("Overview") %></div>
                     <%- navItem('dashboard', '/dashboard', 'mdi-view-dashboard-outline', 'Dashboard') %>
                 <% } %>
-                <% if (rpLeads > 0 || me.isAdmin) { %>
-                    <div class="rp-nav-section"><%= t("Browse") %></div>
-                    <% if (rpLeads > 0) { %><%- navItem('my-members', '/my-members', 'mdi-account-supervisor-outline', 'My Members') %><% } %>
-                    <% if (me.isAdmin) { %><%- navItem('members', '/', 'mdi-format-list-bulleted', 'Member List') %><% } %>
-                <% } %>
+                <%# Everyone has a team: their leaders, their teammates and anyone they lead. %>
+                <div class="rp-nav-section"><%= t("Browse") %></div>
+                <%- navItem('team-members', '/team-members', 'mdi-account-supervisor-outline', 'Team Members') %>
+                <% if (me.isAdmin) { %><%- navItem('members', '/', 'mdi-format-list-bulleted', 'Member List') %><% } %>
 
                 <div class="rp-nav-section"><%= t("Role Profiles") %></div>
                 <%- navItem('role-profiles', '/role-profiles', 'mdi-file-document-edit-outline', 'Role Profiles') %>

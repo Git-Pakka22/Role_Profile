@@ -64,8 +64,8 @@ const count = (b, re) => (b.match(re) || []).length;
   // --- my members -----------------------------------------------------------
   const led = (await db.first(
     "SELECT COUNT(*) n FROM tbl_employee WHERE status=0 AND (sevak_code='M00151' OR sanghrakshak_code='M00151' OR pracharak_code='M00151') AND sangh_code NOT IN ('SS','SS1','CT')")).n;
-  const mine = await G('/my-members', 'M00151');
-  check('my members rows', rows(mine, 'myMemberTable'), led);
+  const mine = await G('/team-members', 'M00151');
+  check('team members page lists the people they lead', rows(mine, 'teamMemberTable') >= led, true);
 
   // --- role profile ---------------------------------------------------------
   // These read whatever profile the database holds; on a cleared portal there is none,

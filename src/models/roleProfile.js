@@ -247,8 +247,11 @@ async function visibleTo(empCode, isAdmin, isLdpAdmin = false) {
   return db.query(sql, [empCode, STATUS.DRAFT, empCode, STATUS.APPROVED, ACTIVE, empCode]);
 }
 
-/** Same rule as visibleTo(), for one row. */
-async function canView(profile, empCode, isAdmin, isLdpAdmin = false) {
+/**
+ * Same rule as visibleTo(), for one row: the author, the approvers, and the members it
+ * applies to. These people also see the assessments on it.
+ */
+async function canViewDirect(profile, empCode, isAdmin, isLdpAdmin = false) {
   if (profile.created_by === empCode) return true;
   // The admin sees every profile of their programme, drafts included.
   if (isFinalApprover(profile, isAdmin, isLdpAdmin)) return true;
@@ -258,6 +261,22 @@ async function canView(profile, empCode, isAdmin, isLdpAdmin = false) {
 
   const members = await effectiveMembers(profile);
   return members.some((m) => m.emp_code === empCode);
+}
+
+/**
+ * Anyone in a team may also read the live role profile of anyone else in it — their
+ * leaders', their teammates' and their members' — whatever the programme (LDP included).
+ */
+async function teamCanView(profile, empCode) {
+  if (!empCode || !isLive(profile)) return false;
+  const team = await require('./team').codesOf(empCode);
+  if (!team.size) return false;
+  return (await effectiveMembers(profile)).some((m) => team.has(m.emp_code));
+}
+
+async function canView(profile, empCode, isAdmin, isLdpAdmin = false) {
+  if (await canViewDirect(profile, empCode, isAdmin, isLdpAdmin)) return true;
+  return teamCanView(profile, empCode);
 }
 
 /**
@@ -362,9 +381,9 @@ function canActOn(profile, empCode, isAdmin, isLdpAdmin = false) {
  */
 async function membersWithDesignation(designationName, sanghCode = '') {
   let sql = `SELECT emp_code, name, sangh_code, sangh_name, email_id, designation
-             FROM tbl_employee
+             FROM tbl_employee e
              WHERE status = ?
-               AND TRIM(designation) = ?`;
+               AND TRIM(designation) = ? AND ${scope.personCondition('e')}`;
   const params = [ACTIVE, String(designationName).trim()];
   if (String(sanghCode).trim() !== '') {
     sql += ' AND sangh_code = ?';
@@ -633,9 +652,9 @@ async function assignableMembers(profile) {
   }
 
   const rows = await db.query(
-    `SELECT emp_code, name, designation FROM tbl_employee
+    `SELECT emp_code, name, designation FROM tbl_employee e
      WHERE status = ?
-       AND sangh_code = ? AND TRIM(name) <> ''
+       AND sangh_code = ? AND TRIM(name) <> '' AND ${scope.personCondition('e')}
      ORDER BY (TRIM(designation) = TRIM(?)) DESC, name ASC`,
     [ACTIVE, profile.sangh_code, profile.designation_name]
   );
@@ -665,6 +684,7 @@ async function unassignedMembersBySangh(sanghCode) {
      WHERE e.status = ?
        AND e.sangh_code = ?
        AND TRIM(e.name) <> ''
+       AND ${scope.personCondition('e')}
        AND NOT EXISTS (
          SELECT 1
          FROM rp_role_profile_members m
@@ -690,7 +710,7 @@ async function activeMembersBySangh(sanghCode) {
        ON m.emp_code = e.emp_code
      INNER JOIN rp_role_profiles p
        ON p.id = m.role_profile_id
-     WHERE e.status = ?
+     WHERE e.status = ? AND ${scope.personCondition('e')}
        AND e.sangh_code = ?
        AND TRIM(e.name) <> ''
        AND (p.status = ? OR p.admin_action_at IS NOT NULL)
@@ -819,7 +839,7 @@ async function designationExists(sanghInput, designationInput) {
   return db.first(
     `SELECT TRIM(e.designation) AS designation, e.sangh_code, e.sangh_name, COUNT(*) AS members
      FROM tbl_employee e
-     WHERE e.status = ? AND LOWER(TRIM(e.designation)) = ?${sanghClause}
+     WHERE e.status = ? AND LOWER(TRIM(e.designation)) = ?${sanghClause} AND ${scope.personCondition('e')}
      GROUP BY TRIM(e.designation), e.sangh_code, e.sangh_name
      ORDER BY members DESC LIMIT 1`,
     params
@@ -840,7 +860,7 @@ async function allSanghs() {
             COALESCE(MAX(NULLIF(TRIM(e.sangh_name), '')), e.sangh_code) AS sangh_name,
             COUNT(*) AS members
      FROM tbl_employee e
-     WHERE e.status = ? AND TRIM(e.sangh_code) <> ''
+     WHERE e.status = ? AND TRIM(e.sangh_code) <> '' AND ${scope.personCondition('e')}
      GROUP BY e.sangh_code
      ORDER BY sangh_name ASC`,
     [ACTIVE]
@@ -887,8 +907,8 @@ async function designationChoices(empCode, personName = '', sanghCode = '', reac
     // BINARY keeps "Accounts Lead" and "Accounts lead" apart, so the spelling current
     // holders use comes first and is the one kept below.
     ...(await db.query(
-      `SELECT sangh_code, TRIM(designation) AS designation, MAX(status = ?) AS active FROM tbl_employee
-       WHERE sangh_code IN (?) AND TRIM(designation) <> ''
+      `SELECT sangh_code, TRIM(designation) AS designation, MAX(status = ?) AS active FROM tbl_employee e
+       WHERE sangh_code IN (?) AND TRIM(designation) <> '' AND ${scope.personCondition('e')}
        GROUP BY sangh_code, BINARY TRIM(designation)
        ORDER BY active DESC, COUNT(*) DESC`, [ACTIVE, sanghs])),
     ...(await db.query(
@@ -962,8 +982,8 @@ async function designationOverview(sanghCodes) {
   if (!sanghCodes.length) return [];
   const held = await db.query(
     `SELECT sangh_code, TRIM(designation) AS designation, SUM(status = ?) AS active
-     FROM tbl_employee
-     WHERE sangh_code IN (?) AND TRIM(designation) <> ''
+     FROM tbl_employee e
+     WHERE sangh_code IN (?) AND TRIM(designation) <> '' AND ${scope.personCondition('e')}
      GROUP BY sangh_code, BINARY TRIM(designation)
      ORDER BY active DESC`, [ACTIVE, sanghCodes]);
   const created = await db.query(
@@ -1012,6 +1032,7 @@ async function designationsForLeader(empCode, personName = '', sanghCode = '') {
      FROM tbl_employee e
      WHERE e.status = ?
        AND TRIM(e.designation) <> '' AND TRIM(e.sangh_code) <> ''
+       AND ${scope.personCondition('e')}
        AND ${leaderPredicate()}${extra}
      GROUP BY e.sangh_code, designation
      ORDER BY members DESC, designation ASC`,
@@ -1030,7 +1051,7 @@ module.exports = {
   MIN_OUTCOMES_LDP, MAX_OUTCOMES_LDP, PROGRAM,
   STATUS, STATUS_LABELS,
   createProfile, updateProfile, find, fullProfile,
-  visibleTo, canView, canEdit, isLive, hasPendingUpdate, skippedRpApprover, finalApprover, isFinalApprover, statusLabel, isPendingEdit, canSubmit, isRevision, awaiting, canActOn,
+  visibleTo, canView, canViewDirect, canEdit, isLive, hasPendingUpdate, skippedRpApprover, finalApprover, isFinalApprover, statusLabel, isPendingEdit, canSubmit, isRevision, awaiting, canActOn,
   membersWithDesignation, explicitMembers, effectiveMembers, assignedNames, profileForMember, assignMembers,  assignChatbotMembers, assignedMemberName, unassignMember, assignableMembers,unassignedMembersBySangh,
   activeMembersBySangh, openDesignation , sanghsForLeader, designationsForLeader, takenDesignations, profileForDesignation,
   lookupByDesignation, designationExists, designationChoices, knownDesignation, createDesignation,

@@ -2879,3 +2879,14 @@ html[lang="hi"] .rp-nav-section, html[lang="hi"] th, html[lang="hi"] .rp-mini-la
   outline: none;
 }
 #rp-help-chat .rp-chat-comment textarea:disabled { background: var(--sand-light); color: var(--text-muted); }
+
+/* Team Members: who is your leader, and which row is you */
+.rp-team-tag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 50px; font-size: 0.68rem;
+    font-weight: 800; letter-spacing: 0.02em; vertical-align: middle; }
+.rp-team-leader { color: var(--maroon); background: rgba(163, 36, 60, 0.08); border: 1px solid rgba(163, 36, 60, 0.25); }
+.rp-team-you { color: var(--green-dark); background: rgba(94, 99, 55, 0.10); border: 1px solid rgba(94, 99, 55, 0.28); }
+.rp-row-you td { background: var(--sand-light); }
+/* Team Members: someone who has put in a resignation */
+.rp-resign-tag { display: inline-flex; align-items: center; gap: 4px; width: fit-content; margin-top: 3px; padding: 1px 9px;
+    border-radius: 50px; font-size: 0.7rem; font-weight: 800; color: var(--yellow-dark);
+    background: rgba(248, 169, 27, 0.12); border: 1px solid rgba(248, 169, 27, 0.4); }
