@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><%= title || t('Pakka Role Profile') %></title>
     <meta name="description" content="<%= t('Pakka Role Profile — role profiles, approvals and assessments for every sangh.') %>">
-
+    <meta name="csrf-token" content="<%= csrfToken %>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -18,6 +18,7 @@
     <script src="https://cdn.datatables.net/buttons/3.0.2/js/dataTables.buttons.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <script src="https://cdn.datatables.net/buttons/3.0.2/js/buttons.html5.min.js"></script>
+    <link rel="stylesheet" href="/css/app.css">
 
     <script>
         // Page scripts' text: each page adds its strings (already translated) to RP_I18N, then
@@ -28,7 +29,6 @@
             return vars ? s.replace(/\{(\w+)\}/g, function (m, k) { return k in vars ? vars[k] : m; }) : s;
         };
     </script>
-    <link rel="stylesheet" href="/css/app.css">
     <%- typeof pageStyle !== 'undefined' ? pageStyle : '' %>
 </head>
 <body>
@@ -185,5 +185,22 @@
     })();
 </script>
 <%- typeof pageScript !== 'undefined' ? pageScript : '' %>
+<% if (loggedIn) { %>
+<%# The chatbot offers only what this person can do in the portal; the server checks again. %>
+<script>window.RP_CHAT = <%- JSON.stringify({
+    key: chatKey,
+    canCreate: rpLeads > 0 || me.isAdmin || me.isLdpAdmin,
+    canDesignate: rpLeads > 0 || me.isAdmin || me.isLdpAdmin,
+    canAssign: me.isAdmin || me.isLdpAdmin,
+    // Leaders (RP Creator, RP Approver, Pracharak), the PSP Approver and the LDP Admin look
+    // through many role profiles; a member only has the one that applies to them.
+    canBrowse: rpLeads > 0 || me.isAdmin || me.isLdpAdmin,
+    // RP Approvers with something waiting on them, the PSP Approver and the LDP Admin.
+    canApprove: rpPending > 0 || me.isAdmin || me.isLdpAdmin,
+    pending: rpPending,
+}) %>;</script>
+<script src="/js/chatbot.js"></script>
+<% } %>
+
 </body>
 </html>

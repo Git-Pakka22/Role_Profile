@@ -435,6 +435,8 @@ async function assignedNames(profiles) {
   return out;
 }
 
+
+
 async function assignMembers(profileId, empCodes, actor) {
   const codes = [...new Set(empCodes.map((c) => String(c).trim()).filter(Boolean))];
   if (!codes.length) return [];
@@ -463,12 +465,144 @@ async function assignMembers(profileId, empCodes, actor) {
   return added;
 }
 
+async function assignChatbotMembers(profileId, empCodes, actor) {
+  const codes = [
+    ...new Set(
+      empCodes.map((c) => String(c).trim()).filter(Boolean)
+    ),
+  ];
+
+  if (!codes.length) {
+    throw new Error("Please select at least one employee.");
+  }
+
+  try {
+    return await db.transaction(async (conn) => {
+      // Verify and lock the selected Role Profile.
+      const [profiles] = await conn.query(
+        `SELECT id, sangh_code, status, admin_action_at
+         FROM rp_role_profiles
+         WHERE id = ?
+         FOR UPDATE`,
+        [profileId]
+      );
+
+      const profile = profiles[0];
+
+      if (
+        !profile ||
+        !(
+          profile.status === STATUS.APPROVED ||
+          !!profile.admin_action_at
+        )
+      ) {
+        throw new Error(
+          "This Role Profile is no longer eligible for assignment."
+        );
+      }
+
+      // Lock active employees in the same order as assignMembers().
+      const [employees] = await conn.query(
+        `SELECT emp_code, name
+         FROM tbl_employee
+         WHERE emp_code IN (?)
+           AND status = ?
+           AND sangh_code = ?
+         ORDER BY emp_code
+         FOR UPDATE`,
+        [codes, ACTIVE, profile.sangh_code]
+      );
+
+      if (employees.length !== codes.length) {
+        throw new Error(
+          "Some selected employees are inactive, belong to another Sangh, or no longer exist. Please refresh the list."
+        );
+      }
+
+      // Check assignments across ALL Role Profiles.
+      const [existingAssignments] = await conn.query(
+        `SELECT emp_code
+         FROM rp_role_profile_members
+         WHERE emp_code IN (?)`,
+        [codes]
+      );
+
+      if (existingAssignments.length) {
+        const assignedCodes = existingAssignments.map(
+          (row) => row.emp_code
+        );
+
+        throw new Error(
+          `These employees are already assigned to a Role Profile: ${assignedCodes.join(", ")}. Unassign them first.`
+        );
+      }
+
+      const now = nowStamp();
+
+      for (const employee of employees) {
+        await conn.query(
+          `INSERT INTO rp_role_profile_members
+            (role_profile_id, emp_code, member_name,
+             assigned_by, assigned_by_name, assigned_at)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          [
+            profileId,
+            employee.emp_code,
+            employee.name,
+            actor.code || "",
+            actor.name || "",
+            now,
+          ]
+        );
+      }
+
+      return employees.map((employee) => ({
+        emp_code: employee.emp_code,
+        name: employee.name,
+      }));
+    });
+  } catch (error) {
+    if (error.code === "ER_DUP_ENTRY") {
+      throw new Error(
+        "One or more employees have already been assigned to another Role Profile. Please refresh the member list."
+      );
+    }
+
+    throw error;
+  }
+}
+
+
+
+
 async function assignedMemberName(profileId, empCode) {
   const row = await db.first(
     'SELECT member_name FROM rp_role_profile_members WHERE role_profile_id = ? AND emp_code = ?',
     [profileId, empCode]
   );
   return row ? String(row.member_name) : '';
+}
+
+/**
+ * Find the Role Profile assigned to an employee.
+ * Returns null if no assignment exists.
+ */
+async function profileForMember(empCode) {
+  const rows = await db.query(
+    `SELECT p.*
+     FROM rp_role_profile_members m
+     INNER JOIN rp_role_profiles p
+       ON p.id = m.role_profile_id
+     WHERE m.emp_code = ?
+     LIMIT 2`,
+    [empCode]
+  );
+
+  if (rows.length > 1) {
+    throw new Error("Multiple Role Profiles assigned to this member.");
+  }
+
+  return rows[0] || null;
 }
 
 /** Returns false when there was no such row, so a no-op is not reported as success. */
@@ -513,6 +647,69 @@ async function assignableMembers(profile) {
     holds_designation: String(r.designation || '').trim().toLowerCase() === wanted,
     other_profile: elsewhere.get(r.emp_code) || null,
   }));
+}
+
+
+/**
+ * Employees available for chatbot assignment:
+ * - Active employees only
+ * - Must belong to the selected Sangh
+ * - Must not have any Role Profile assignment
+ *
+ * Assignment is checked regardless of the other profile's status.
+ */
+async function unassignedMembersBySangh(sanghCode) {
+  return db.query(
+    `SELECT e.emp_code, e.name, e.designation
+     FROM tbl_employee e
+     WHERE e.status = ?
+       AND e.sangh_code = ?
+       AND TRIM(e.name) <> ''
+       AND NOT EXISTS (
+         SELECT 1
+         FROM rp_role_profile_members m
+         WHERE m.emp_code = e.emp_code
+       )
+     ORDER BY e.name ASC`,
+    [ACTIVE, sanghCode]
+  );
+}
+
+/**
+ * Active employees assigned to a live Role Profile in the selected Sangh.
+ * Used by the chatbot View Role Profile member lookup.
+ */
+async function activeMembersBySangh(sanghCode) {
+  return db.query(
+    `SELECT DISTINCT
+        e.emp_code,
+        e.name,
+        e.designation
+     FROM tbl_employee e
+     INNER JOIN rp_role_profile_members m
+       ON m.emp_code = e.emp_code
+     INNER JOIN rp_role_profiles p
+       ON p.id = m.role_profile_id
+     WHERE e.status = ?
+       AND e.sangh_code = ?
+       AND TRIM(e.name) <> ''
+       AND (p.status = ? OR p.admin_action_at IS NOT NULL)
+     ORDER BY e.name ASC`,
+    [ACTIVE, sanghCode, STATUS.APPROVED]
+  );
+}
+
+ async function openDesignation(sanghCode) {
+    return db.query(
+    `SELECT DISTINCT designation
+     FROM tbl_employee
+     WHERE sangh_code = ?
+       AND status != ?
+       AND designation IS NOT NULL
+       AND TRIM(designation) != ''
+     ORDER BY designation ASC`,
+    [sanghCode, ACTIVE]
+  );
 }
 
 /* ------------------------------------------------- leader scoping helpers */
@@ -834,9 +1031,8 @@ module.exports = {
   STATUS, STATUS_LABELS,
   createProfile, updateProfile, find, fullProfile,
   visibleTo, canView, canEdit, isLive, hasPendingUpdate, skippedRpApprover, finalApprover, isFinalApprover, statusLabel, isPendingEdit, canSubmit, isRevision, awaiting, canActOn,
-  membersWithDesignation, explicitMembers, effectiveMembers, assignedNames,
-  assignMembers, assignedMemberName, unassignMember, assignableMembers,
-  sanghsForLeader, designationsForLeader, takenDesignations, profileForDesignation,
+  membersWithDesignation, explicitMembers, effectiveMembers, assignedNames, profileForMember, assignMembers,  assignChatbotMembers, assignedMemberName, unassignMember, assignableMembers,unassignedMembersBySangh,
+  activeMembersBySangh, openDesignation , sanghsForLeader, designationsForLeader, takenDesignations, profileForDesignation,
   lookupByDesignation, designationExists, designationChoices, knownDesignation, createDesignation,
   sanghProgram, allSanghs, sanghsFor, addDesignation, designationOverview,
   nowStamp,

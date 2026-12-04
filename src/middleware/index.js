@@ -167,6 +167,10 @@ async function viewLocals(req, res, next) {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
   res.locals.me = me;
+  // Names this sign-in for the chatbot: a new login (or another person) starts a new chat,
+  // while moving between pages keeps the current one. Not the token itself.
+  res.locals.chatKey = crypto.createHash('sha256')
+    .update(`${req.session.csrfToken || ''}|${me.code}`).digest('hex').slice(0, 16);
   // "Awaiting LDP Admin" or "Awaiting PSP Approver", by the profile's programme.
   res.locals.statusText = (p) => req.t(roleProfile.statusLabel(p));
   res.locals.personName = displayName;
