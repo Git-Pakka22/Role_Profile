@@ -220,6 +220,27 @@ designation created there needs the LDP number of key outcomes.
 Run `npm run migrate:designations` (`node scripts/migrate_designations.js`) once to create
 `rp_designations`; it is safe to run again. `npm run check:db` reports it if missing.
 
+## Member data from the master database
+
+`tbl_employee` and `tbl_leaders` are maintained in another system. `scripts/sync_masters.js`
+copies them into this portal's database, matching people on `emp_code`:
+
+- every column both tables share is copied — status, sangh, designation, `leader_id`,
+  `reportto`, password and the rest — **except** the role assignments the portal writes
+  itself (`rp_approver_*`, `rp_creator_*`, `pracharak_*`), which are never overwritten;
+- new people are added; nobody is deleted (a leaver's status changes instead);
+- `tbl_leaders` is replaced by the source's copy when they differ;
+- nothing is written if the source is unreachable or returns far fewer rows than the portal has.
+
+Set `SOURCE_DB_*` in `.env` (a read-only MySQL user is enough), then:
+
+```
+npm run sync:masters               # dry run: shows what would change
+npm run sync:masters -- --apply    # applies it
+```
+
+and schedule the `--apply` run, e.g. every 10 minutes with cron.
+
 ## Zoho Recruit
 
 `src/routes/api.js` is a small read-only API that Zoho Recruit's MRF Form calls to ask

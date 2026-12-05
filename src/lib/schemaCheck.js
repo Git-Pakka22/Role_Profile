@@ -34,7 +34,11 @@ const COLUMNS = [
   ['rp_version_details', 'outcome_links'],
   ['rp_assessments', 'method'],
   ['rp_role_profile_details', 'measure_1'],
+  ['rp_role_profile_details', 'measure_2'],
+  ['rp_role_profile_details', 'measure_3'],
   ['rp_version_details', 'measure_1'],
+  ['rp_version_details', 'measure_2'],
+  ['rp_version_details', 'measure_3'],
   ['rp_role_profiles', 'measure_from'],
   ['rp_profile_versions', 'measure_from'],
 ];

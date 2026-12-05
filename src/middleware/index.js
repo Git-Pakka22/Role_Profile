@@ -26,6 +26,24 @@ async function leadsCount(req) {
 }
 
 /**
+ * Who may download the sample role profile Excel: those who write or approve role profiles —
+ * RP Creators, RP Approvers (LDP sanghs included) and the leaders who write them — and the
+ * PSP Approver and the LDP Admin. Members who only hold a role profile do not need it.
+ */
+async function canDownloadSample(req) {
+  if (req._canSample !== undefined) return req._canSample;
+  if (req.session.is_admin || req.session.is_ldp_admin) return (req._canSample = true);
+  const code = String(req.session.emp_code || '').trim();
+  if (!code) return (req._canSample = false);
+  if ((await leadsCount(req)) > 0) return (req._canSample = true);
+  const row = await require('../lib/db').first(
+    `SELECT 1 AS yes FROM tbl_employee
+     WHERE status = ? AND (TRIM(rp_creator_code) = ? OR TRIM(rp_approver_code) = ?) LIMIT 1`,
+    [employee.STATUS_ACTIVE, code, code]);
+  return (req._canSample = !!row);
+}
+
+/**
  * Where a signed-in person belongs. Never '/' — the member list is admin-only, so
  * pointing anyone else there would bounce them straight back.
  */
@@ -167,6 +185,10 @@ async function viewLocals(req, res, next) {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
   res.locals.me = me;
+  // Names this sign-in for the chatbot: a new login (or another person) starts a new chat,
+  // while moving between pages keeps the current one. Not the token itself.
+  res.locals.chatKey = crypto.createHash('sha256')
+    .update(`${req.session.csrfToken || ''}|${me.code}`).digest('hex').slice(0, 16);
   // "Awaiting LDP Admin" or "Awaiting PSP Approver", by the profile's programme.
   res.locals.statusText = (p) => req.t(roleProfile.statusLabel(p));
   res.locals.personName = displayName;
@@ -188,7 +210,12 @@ async function viewLocals(req, res, next) {
     res.locals.rpUnread = await notification.unreadCount(me.code);
     res.locals.rpPending = (await roleProfile.awaiting(me.code, me.isAdmin, me.isLdpAdmin)).length;
     res.locals.rpLeads = await leadsCount(req);
+    // A leader may pick any sangh (cross-functional ones too) to read its role profiles.
+    res.locals.rpIsLeader = await require('../models/team').isLeader(me.code);
+    res.locals.rpCanSample = await canDownloadSample(req);
   } else {
+    res.locals.rpIsLeader = false;
+    res.locals.rpCanSample = false;
     res.locals.rpUnread = 0;
     res.locals.rpPending = 0;
     res.locals.rpLeads = 0;
@@ -198,6 +225,6 @@ async function viewLocals(req, res, next) {
 }
 
 module.exports = {
-  isAdmin, isLdpAdmin, leadsCount, landingUrl, language, csrf, verifyToken, loggedIn,
+  isAdmin, isLdpAdmin, leadsCount, canDownloadSample, landingUrl, language, csrf, verifyToken, loggedIn,
   adminAuth, ldpAdminAuth, viewLocals,
 };

@@ -14,7 +14,7 @@ const ROLES = employee.ROLES;
  * excludes them (see scope.js). Always paired with e.status = 0 (active).
  */
 function ldpMemberCondition(alias = 'e') {
-  return `(l.emp_code IS NOT NULL OR ${scope.excludedSanghCondition(alias)})`;
+  return `((l.emp_code IS NOT NULL OR ${scope.excludedSanghCondition(alias)}) AND ${scope.personCondition(alias)})`;
 }
 
 /**

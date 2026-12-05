@@ -260,7 +260,7 @@
                 <div class="rp-empty-inline"><%= t("No members assigned yet.") %><% if (!canAssign) { %> <%= t('The {approver} assigns them.', { approver: finalBy }) %><% } %></div>
             <% } else { %>
                 <table class="rp-member-table">
-                    <thead><tr><th><%= t("Member") %></th><th><%= t("Designation") %></th><th><%= t("How") %></th><th><%= t("Assessment") %></th><th></th></tr></thead>
+                    <thead><tr><th><%= t("Member") %></th><th><%= t("Designation") %></th><th><%= t("How") %></th><% if (showScores) { %><th><%= t("Assessment") %></th><% } %><th></th></tr></thead>
                     <tbody>
                     <% members.forEach(m => { const a = assessments[m.emp_code]; %>
                         <tr>
@@ -270,7 +270,7 @@
                                 <span class="rp-src rp-src-manual"><i class="mdi mdi-account-plus-outline"></i> <%= m.assigned_by === 'SYSTEM' ? t('Carried over') : (m.assigned_by || m.assigned_by_name ? t('Assigned by {name}', { name: personName(m.assigned_by, m.assigned_by_name) }) : t('Assigned')) %></span>
                                 <% if (m.assigned_at) { %><div class="rp-sub"><%= fmt(m.assigned_at) %></div><% } %>
                             </td>
-                            <td>
+                            <% if (showScores) { %><td>
                                 <% if (a) { %>
                                     <a class="rp-score-chip" href="/role-profiles/<%= profile.id %>/assess/<%= encodeURIComponent(m.emp_code) %>">
                                         <i class="mdi mdi-clipboard-check-outline"></i> <%= trim2(a.percentage) %>%
@@ -281,7 +281,7 @@
                                         <i class="mdi mdi-clipboard-edit-outline"></i> <%= t("Assess") %>
                                     </a>
                                 <% } else { %><span class="rp-none"><%= t("Not assessed") %></span><% } %>
-                            </td>
+                            </td><% } %>
                             <td style="text-align:right">
                                 <% if (canAssign) { %>
                                     <form method="post" action="/role-profiles/<%= profile.id %>/unassign-member"

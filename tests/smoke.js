@@ -35,9 +35,10 @@ function build() {
   app.use(mw.viewLocals);
   require('../src/lib/render').attach(app);
 
+  app.use('/api/chatbot', require('../src/routes/chatbot'));
   app.use('/', require('../src/routes/auth'));
   app.use('/', require('../src/routes/home'));
-  app.use('/my-members', require('../src/routes/myMembers'));
+  app.use('/team-members', require('../src/routes/teamMembers'));
   app.use('/notifications', require('../src/routes/notifications'));
   app.use('/role-profiles/:id(\\d+)/assess', require('../src/routes/assess'));
   app.use('/role-profiles', require('../src/routes/roleProfiles'));

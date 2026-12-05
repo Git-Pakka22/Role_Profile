@@ -1,0 +1,146 @@
+<%
+  const relationLabel = { leader: 'Your leader', you: 'You' };
+%>
+<div class="rp-card">
+    <div class="rp-card-header">
+        <div class="rp-card-header-left">
+            <div class="rp-card-header-icon"><i class="mdi mdi-account-supervisor-outline"></i></div>
+            <div>
+                <div class="rp-card-title"><%= t("Team Members") %></div>
+                <div class="rp-card-subtitle"><% if (pickedSangh) { %><%= pickedSangh.sangh_name %> · <%= t.n('{n} member', '{n} members', counts.team) %><% } else { %><%= t.n('{n} team member', '{n} team members', counts.team) %><% } %><% if (open.length) { %> · <%= t.n('{n} open position', '{n} open positions', open.length) %><% } %></div>
+            </div>
+        </div>
+        <% if (canPickSangh && sanghs.length) { %>
+            <form method="get" action="/team-members" class="rp-team-sangh-pick">
+                <label for="teamSanghPick"><i class="mdi mdi-account-group-outline"></i> <%= t("Sangh") %></label>
+                <select id="teamSanghPick" name="sangh" onchange="this.form.submit()">
+                    <option value=""><%= t("My team") %></option>
+                    <% sanghs.forEach((s) => { %>
+                        <option value="<%= s.sangh_code %>" <%= pickedSangh && pickedSangh.sangh_code === s.sangh_code ? 'selected' : '' %>><%= s.sangh_name %> (<%= s.program %>)</option>
+                    <% }) %>
+                </select>
+                <noscript><button type="submit" class="rp-edit-btn"><%= t("Show") %></button></noscript>
+            </form>
+        <% } %>
+    </div>
+    <div class="rp-card-body">
+        <div class="rp-summary">
+            <div class="rp-summary-item">
+                <div class="n"><%= counts.team.toLocaleString() %></div>
+                <div class="l"><%= t("Team members") %></div>
+            </div>
+            <% if (counts.leaders) { %>
+                <div class="rp-summary-item">
+                    <div class="n"><%= counts.leaders %></div>
+                    <div class="l"><%= t(counts.leaders === 1 ? 'Your leader' : 'Your leaders') %></div>
+                </div>
+            <% } %>
+            <% if (counts.members) { %>
+                <div class="rp-summary-item">
+                    <div class="n"><%= counts.members.toLocaleString() %></div>
+                    <div class="l"><%= t("You lead") %></div>
+                </div>
+            <% } %>
+            <div class="rp-summary-item">
+                <div class="n"><%= counts.withProfile.toLocaleString() %></div>
+                <div class="l"><%= t("With a role profile") %></div>
+            </div>
+            <% if (counts.resigning) { %>
+                <div class="rp-summary-item rp-summary-open">
+                    <div class="n"><%= counts.resigning %></div>
+                    <div class="l"><%= t("On resignation") %></div>
+                </div>
+            <% } %>
+            <% if (open.length) { %>
+                <div class="rp-summary-item rp-summary-open">
+                    <div class="n"><%= open.length.toLocaleString() %></div>
+                    <div class="l"><%= t(open.length === 1 ? 'Open position' : 'Open positions') %></div>
+                </div>
+            <% } %>
+        </div>
+        <% if (open.length) { %>
+            <p class="rp-open-note"><i class="mdi mdi-account-off-outline"></i>
+                <%= t('Open positions are listed at the end: the person who held them is no longer active, so they are not members.') %></p>
+        <% } %>
+
+        <% if (canPickSangh && !pickedSangh) { %>
+            <p class="rp-open-note"><i class="mdi mdi-information-outline"></i>
+                <%= t("As a leader you can pick any sangh above, including cross-functional ones, to read the role profiles in force there.") %></p>
+        <% } %>
+        <% if (!rows.length && !open.length) { %>
+            <div class="rp-empty-inline"><%= t(pickedSangh ? "Nobody active is recorded in this sangh." : "Nobody is recorded in your team yet.") %></div>
+        <% } else { %>
+        <div class="table-responsive">
+            <table class="display" id="teamMemberTable" style="width:100%">
+                <thead>
+                    <tr><th>#</th><th><%= t("Member Code") %></th><th><%= t("Name") %></th><th><%= t("Designation") %></th><th><%= t("Role Profile") %></th></tr>
+                </thead>
+                <tbody>
+                <% rows.concat(open).forEach((m, i) => { const isOpen = !Number(m.is_active); %>
+                    <tr class="<%= isOpen ? 'rp-row-open' : (m.relation === 'you' ? 'rp-row-you' : '') %>">
+                        <td><span class="serial-num"><%= i + 1 %></span></td>
+                        <% if (isOpen) { %>
+                            <%# An open position: nobody holds it, so no member code or name. %>
+                            <td></td>
+                            <td></td>
+                            <td>
+                                <span class="rp-name-cell">
+                                    <span class="emp-sangh"><%= m.designation || '—' %></span>
+                                    <span class="rp-open-pos"><i class="mdi mdi-account-off-outline"></i> <%= t("Open position") %></span>
+                                    <% if (m.name) { %><span class="rp-not-member"><%= t('Previously held by {name}', { name: m.name }) %></span><% } %>
+                                </span>
+                            </td>
+                            <td></td>
+                        <% } else { %>
+                            <td><span class="emp-code-cell"><%= m.emp_code %></span></td>
+                            <td>
+                                <span class="rp-name-cell">
+                                    <span class="emp-name"><%= m.name %><% if (relationLabel[m.relation]) { %> <span class="rp-team-tag rp-team-<%= m.relation %>"><%= t(relationLabel[m.relation]) %></span><% } %></span>
+                                    <% if (m.resignation) { %>
+                                        <span class="rp-resign-tag" title="<%= t('Resignation status: {status}', { status: m.resignation.status }) %>">
+                                            <i class="mdi mdi-exit-run"></i> <%= t("On resignation") %><% if (m.resignation.pending) { %> · <%= t("decision pending") %><% } %>
+                                        </span>
+                                    <% } %>
+                                    <% if (m.email_id) { %>
+                                        <a href="mailto:<%= m.email_id %>" class="emp-email"><%= m.email_id %></a>
+                                    <% } else { %><span class="rp-no-email"><%= t("no email on record") %></span><% } %>
+                                </span>
+                            </td>
+                            <td><span class="emp-sangh"><%= m.designation || '—' %></span></td>
+                            <td>
+                                <% if (m.profile) { %>
+                                    <a class="rp-edit-btn" href="/role-profiles/<%= m.profile.id %>" title="<%= m.profile.designation %>">
+                                        <i class="mdi mdi-eye-outline"></i> <%= t("View Role Profile") %>
+                                    </a>
+                                <% } else { %><span class="rp-none">—</span><% } %>
+                            </td>
+                        <% } %>
+                    </tr>
+                <% }) %>
+                </tbody>
+            </table>
+        </div>
+        <% } %>
+    </div>
+</div>
+
+<script>
+$(function () {
+    if (!document.getElementById('teamMemberTable')) return;
+    new DataTable('#teamMemberTable', {
+        pageLength: 25, order: [],
+        columnDefs: [{ targets: [0, 4], orderable: false }, { targets: [0, 4], searchable: false }],
+        layout: { topStart: { buttons: [
+            { extend: 'csv',   text: '<i class="mdi mdi-file-delimited-outline"></i> CSV',   className: 'dt-button', exportOptions: { columns: [0, 1, 2, 3] } },
+            { extend: 'excel', text: '<i class="mdi mdi-microsoft-excel"></i> Excel',        className: 'dt-button', exportOptions: { columns: [0, 1, 2, 3] } }
+        ] } },
+        language: {
+            search: '<i class="mdi mdi-magnify"></i>', searchPlaceholder: <%- JSON.stringify(t('Search team members...')) %>,
+            lengthMenu: <%- JSON.stringify(t('Show _MENU_ entries')) %>, info: <%- JSON.stringify(t('Showing _START_ to _END_ of _TOTAL_ team members')) %>,
+            zeroRecords: <%- JSON.stringify(t('No team members match your search')) %>,
+            paginate: { first: '<i class="mdi mdi-chevron-double-left"></i>', last: '<i class="mdi mdi-chevron-double-right"></i>',
+                        previous: '<i class="mdi mdi-chevron-left"></i>', next: '<i class="mdi mdi-chevron-right"></i>' }
+        }
+    });
+});
+</script>

@@ -4,6 +4,36 @@
   function initializeChatbot() {
     if (document.getElementById("rp-help-chat")) return;
 
+    // What this person may do, from the server (the layout sets it only when signed in).
+    const access = window.RP_CHAT;
+    if (!access) return;
+
+    // The chat lasts for this sign-in only: after signing out and in again (or when someone
+    // else signs in on this tab) everything starts from scratch.
+    const CHAT_KEYS = [
+      "pakkaRoleProfileChat",
+      "rp_chat_open_after_redirect",
+      "rp_created_profile",
+    ];
+    try {
+      if (sessionStorage.getItem("rp_chat_owner") !== access.key) {
+        CHAT_KEYS.forEach((k) => sessionStorage.removeItem(k));
+        sessionStorage.setItem("rp_chat_owner", access.key);
+      }
+    } catch (error) {
+      /* storage unavailable: the chat simply is not remembered */
+    }
+    // Signing out ends the chat straight away.
+    document.querySelectorAll('a[href="/logout"]').forEach((link) => {
+      link.addEventListener("click", function () {
+        try {
+          CHAT_KEYS.concat("rp_chat_owner").forEach((k) => sessionStorage.removeItem(k));
+        } catch (error) {
+          /* nothing to clear */
+        }
+      });
+    });
+
     const chatbotHTML = `
       <div id="rp-help-chat">
         <button id="rp-chat-toggle" class="rp-chat-toggle" type="button">
@@ -467,10 +497,20 @@
           icon: "❓",
           questions: [
             {
-              q: "Why don't members appear under My Members?",
-              keywords: ["my members", "sanghrakshak", "member list"],
+              q: "Who appears under Team Members?",
+              keywords: ["team members", "my members", "my team", "member list", "sanghrakshak"],
               a: [
-                "In LDP Sanghs, a member appears under My Members only for their RP Creator. Being their RP Approver alone is not sufficient.",
+                "Team Members lists your team: your leaders, the people you lead, your teammates (everyone your leader leads), and everyone who shares one of your sangh codes (Sangh or Sangh 2). LDP Sanghs are included.",
+                "Use View Role Profile next to a person to read the role profile that applies to them. Assessment scores stay with the author and the approvers.",
+                "Leaders can also pick any Sangh at the top of Team Members — their own or a cross-functional one — to read the role profiles in force there. In this chat: View Role Profiles → My Team's Role Profiles, or Role Profiles by Sangh.",
+              ],
+            },
+            {
+              q: "Where do I get the sample Excel format?",
+              keywords: ["sample", "excel format", "template", "sample excel", "format"],
+              a: [
+                "RP Creators, RP Approvers, the PSP Approver and the LDP Admin can download it: choose Sample Excel in the main menu, type 'sample excel', or use Create Role Profile → Upload Excel. On the portal it is the Download sample Excel button on the Role Profiles and Create pages.",
+                "Both give the same, complete role profile format: Mission, numbered Key Outcomes, then the full table — 9 technical skills with 3 attributes each: SN | Technical Skills | Attribute | Outcomes Measurability (3 years) | Weightage | Sub-Weightage | Assessment Mechanism (LDP) | Key Outcome No., and a Total row. Delete the rows you do not need. The 'How to fill' sheet explains each part.",
               ],
             },
             {
@@ -655,10 +695,20 @@
           icon: "❓",
           questions: [
             {
-              q: "Members, My Members में क्यों नहीं दिखते?",
-              keywords: ["my members", "member", "संघरक्षक"],
+              q: "Team Members में कौन दिखता है?",
+              keywords: ["team members", "my members", "टीम", "member", "संघरक्षक"],
               a: [
-                "LDP Sangh में Member केवल अपने RP Creator को My Members में दिखाई देता है। केवल RP Approver होना पर्याप्त नहीं है।",
+                "Team Members में आपकी टीम दिखती है: आपके लीडर, जिनके आप लीडर हैं, आपके साथी (जिन सबके लीडर आपके लीडर हैं), और वे सब जिनका कोई Sangh code (Sangh या Sangh 2) आपसे मिलता है। LDP Sangh भी शामिल हैं।",
+                "किसी के आगे View Role Profile दबाकर उनकी Role Profile पढ़ें। असेसमेंट के स्कोर केवल लेखक और अप्रूवर देखते हैं।",
+                "लीडर Team Members में ऊपर कोई भी Sangh चुन सकते हैं — अपना या किसी दूसरे फ़ंक्शन का (cross-functional) — और वहाँ लागू Role Profiles पढ़ सकते हैं। इस चैट में: रोल प्रोफ़ाइल देखें → मेरी टीम की Role Profiles, या Sangh चुनकर Role Profiles देखें।",
+              ],
+            },
+            {
+              q: "सैंपल Excel फ़ॉर्मेट कहाँ मिलेगा?",
+              keywords: ["sample", "सैंपल", "excel format", "template", "फ़ॉर्मेट"],
+              a: [
+                "RP Creator, RP Approver, PSP Approver और LDP Admin इसे डाउनलोड कर सकते हैं: मुख्य मेन्यू में सैंपल Excel चुनें, 'sample excel' लिखें, या नई Role Profile बनाएं → Upload Excel चुनें। पोर्टल पर यह Role Profiles और Create पेज का Download sample Excel बटन है।",
+                "दोनों से एक ही, पूरा Role Profile फ़ॉर्मेट मिलता है: मिशन, नंबर वाले मुख्य परिणाम, फिर पूरी टेबल — 9 टेक्निकल स्किल, हर एक में 3 एट्रिब्यूट: SN | Technical Skills | Attribute | Outcomes Measurability (3 साल) | Weightage | Sub-Weightage | Assessment Mechanism (LDP) | Key Outcome No., और Total पंक्ति। जो पंक्तियाँ न चाहिए उन्हें हटा दें। 'How to fill' शीट में हर हिस्सा समझाया गया है।",
               ],
             },
             {
@@ -694,6 +744,9 @@
 
       if (!context || !selectedLanguage) return;
 
+      // Waiting on this person? Offer the decision right here.
+      if (access.canApprove) offerDecisionHere(context.profileId);
+
       const isHindi = selectedLanguage === "hi";
 
       addMessage(
@@ -717,6 +770,14 @@
       );
     }
 
+    /** "View Role Profiles" for those who look through many; "View My Role Profile" for a member. */
+    function viewProfilesLabel() {
+      if (selectedLanguage === "hi") {
+        return access.canBrowse ? "👁 रोल प्रोफ़ाइल देखें" : "👁 मेरी Role Profile देखें";
+      }
+      return access.canBrowse ? "👁 View Role Profiles" : "👁 View My Role Profile";
+    }
+
     function showRestoredQuickActions() {
       if (!selectedLanguage) return;
 
@@ -726,9 +787,7 @@
       addOption(t.changeLanguage, showLanguageSelection);
 
       addOption(
-        selectedLanguage === "hi"
-          ? "👁 रोल प्रोफ़ाइल देखें"
-          : "👁 View Role Profiles",
+        viewProfilesLabel(),
         function () {
           showProfiles();
         },
@@ -743,6 +802,7 @@
       messages.scrollTop = messages.scrollHeight;
 
       saveChatState();
+      placeEndChatOption();
     }
 
     // =====================================
@@ -794,6 +854,34 @@
       });
 
       messages.appendChild(button);
+      placeEndChatOption();
+    }
+
+    // ==========================================
+    // END CHAT — always the last button in the conversation, at every step
+    // ==========================================
+    let endChatQueued = false;
+
+    /**
+     * Keeps one "End Chat" button below whatever was added last. Run once the current
+     * step has finished adding its messages and buttons, so it always ends up at the bottom.
+     */
+    function placeEndChatOption() {
+      if (endChatQueued) return;
+      endChatQueued = true;
+      setTimeout(function () {
+        endChatQueued = false;
+        messages.querySelectorAll(".rp-chat-end-option").forEach((el) => el.remove());
+        if (!messages.children.length) return;
+
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "rp-chat-option rp-chat-end-option";
+        button.textContent = selectedLanguage === "hi" ? "🔚 चैट समाप्त करें" : "🔚 End Chat";
+        button.addEventListener("click", endChat);
+        messages.appendChild(button);
+        messages.scrollTop = messages.scrollHeight;
+      }, 0);
     }
 
     function addActionButtons(backCallback) {
@@ -818,6 +906,7 @@
     }
 
     function showCategories() {
+      resetApprovalFlow();
       const t = translations[selectedLanguage];
       const items = knowledge[selectedLanguage];
 
@@ -826,38 +915,63 @@
       addMessage(t.welcome, "bot");
       addMessage(t.chooseCategory, "bot");
 
-      // Create Role Profile
-      addOption(
-        selectedLanguage === "hi"
-          ? "📝 नई Role Profile बनाएं"
-          : "📝 Create Role Profile",
-        startRoleProfileCreation,
-      );
+      // Only what this person can do in the portal is offered.
+      if (access.canCreate) {
+        addOption(
+          selectedLanguage === "hi"
+            ? "📝 नई Role Profile बनाएं"
+            : "📝 Create Role Profile",
+          startRoleProfileCreation,
+        );
+      }
 
-      // Create Designation
-      addOption(
-        selectedLanguage === "hi"
-          ? "➕ नया Designation बनाएं"
-          : "➕ Create Designation",
-        startDesignationCreation,
-      );
+      // The role profile Excel format: RP Creators, RP Approvers, PSP Approver, LDP Admin.
+      if (access.canSample) {
+        addOption(
+          selectedLanguage === "hi" ? "⬇️ सैंपल Excel (Role Profile फ़ॉर्मेट)" : "⬇️ Sample Excel (Role Profile format)",
+          () => {
+            addMessage(selectedLanguage === "hi" ? "सैंपल Excel" : "Sample Excel", "user");
+            addSampleExcelLink();
+            addOption(translations[selectedLanguage].mainMenu, showCategories);
+          },
+        );
+      }
+
+      if (access.canDesignate) {
+        addOption(
+          selectedLanguage === "hi"
+            ? "➕ नया Designation बनाएं"
+            : "➕ Create Designation",
+          startDesignationCreation,
+        );
+      }
 
       // View Role Profiles
       addOption(
-        selectedLanguage === "hi"
-          ? "👁 रोल प्रोफ़ाइल देखें"
-          : "👁 View Role Profiles",
+        viewProfilesLabel(),
         () => showProfiles(true),
       );
 
-      // Assign People
-      // Assign / Unassign Members
-      addOption(
-        selectedLanguage === "hi"
-          ? "👥 Members Assign / Unassign करें"
-          : "👥 Assign / Unassign Members",
-        startPeopleAssignment,
-      );
+      // Assign / Unassign Members: the PSP Approver and the LDP Admin only.
+      if (access.canAssign) {
+        addOption(
+          selectedLanguage === "hi"
+            ? "👥 Members Assign / Unassign करें"
+            : "👥 Assign / Unassign Members",
+          startPeopleAssignment,
+        );
+      }
+
+      // Approve / Reject: RP Approvers with something waiting, the PSP Approver, the LDP Admin.
+      if (access.canApprove) {
+        const waiting = Number(access.pending || 0);
+        addOption(
+          selectedLanguage === "hi"
+            ? `✅ Role Profile Approve / Reject करें${waiting ? ` (${waiting} प्रतीक्षा में)` : ""}`
+            : `✅ Approve / Reject Role Profiles${waiting ? ` (${waiting} waiting)` : ""}`,
+          showApprovals,
+        );
+      }
 
       // Help and FAQs
       addOption(
@@ -867,6 +981,238 @@
         showHelpCategories,
       );
       addOption(t.changeLanguage, showLanguageSelection);
+    }
+
+    // ==========================================
+    // APPROVE / REJECT ROLE PROFILES (with comments)
+    // ==========================================
+    let approvalFlow = { step: null, profile: null, action: "", comment: "" };
+
+    function resetApprovalFlow() {
+      approvalFlow = { step: null, profile: null, action: "", comment: "" };
+    }
+
+    function approvalMenuButtons() {
+      addOption(
+        selectedLanguage === "hi" ? "↩️ प्रतीक्षा सूची पर वापस" : "↩️ Back to the waiting list",
+        showApprovals,
+      );
+      addOption(translations[selectedLanguage].mainMenu, showCategories);
+    }
+
+    async function showApprovals() {
+      const isHindi = selectedLanguage === "hi";
+      if (!access.canApprove) return notAllowed();
+      resetApprovalFlow();
+
+      addMessage(
+        isHindi ? "Approval के लिए प्रतीक्षारत Role Profiles लोड हो रही हैं..." : "Loading the Role Profiles waiting for your approval...",
+        "bot",
+      );
+      const loading = messages.lastElementChild;
+
+      try {
+        const data = await roleProfilePost("/api/chatbot/approvals", {});
+        if (loading) loading.remove();
+
+        if (!data.profiles.length) {
+          addMessage(
+            isHindi ? "अभी कोई Role Profile आपकी approval की प्रतीक्षा में नहीं है। 🎉" : "Nothing is waiting for your approval right now. 🎉",
+            "bot",
+          );
+          addOption(translations[selectedLanguage].mainMenu, showCategories);
+          return;
+        }
+
+        addMessage(
+          isHindi
+            ? `${data.profiles.length} Role Profile आपकी approval की प्रतीक्षा में हैं। एक चुनें।`
+            : `${data.profiles.length} Role Profile${data.profiles.length === 1 ? " is" : "s are"} waiting for your approval. Choose one to review.`,
+          "bot",
+        );
+        data.profiles.forEach((profile) => {
+          addOption(
+            `${profile.designation} | ${profile.sangh} | ${isHindi ? "लेखक" : "by"} ${profile.author}${profile.revision ? (isHindi ? " | Update" : " | Update") : ""}`,
+            () => reviewApproval(profile),
+          );
+        });
+        addOption(translations[selectedLanguage].mainMenu, showCategories);
+      } catch (error) {
+        if (loading) loading.remove();
+        addMessage(error.message || "Unable to load role profiles awaiting approval.", "bot");
+        addOption("Try Again", showApprovals);
+        addOption(translations[selectedLanguage].mainMenu, showCategories);
+      }
+    }
+
+    function reviewApproval(profile) {
+      const isHindi = selectedLanguage === "hi";
+      approvalFlow.profile = profile;
+
+      addMessage(profile.designation, "user");
+      addMessage(
+        [
+          `${profile.designation} — ${profile.sangh}`,
+          `${isHindi ? "लेखक" : "Written by"}: ${profile.author}`,
+          `${isHindi ? "स्थिति" : "Status"}: ${profile.status}${profile.revision ? (isHindi ? " (स्वीकृत profile का update)" : " (an update to an approved profile)") : ""}`,
+          `${isHindi ? "Key Outcomes" : "Key outcomes"}: ${profile.outcomes} · ${isHindi ? "Technical Skills" : "Technical skills"}: ${profile.skills}`,
+          profile.mission ? `${isHindi ? "Mission" : "Mission"}: ${profile.mission}` : "",
+          "",
+          profile.next,
+        ].filter((line, i, all) => line !== "" || i === all.length - 2).join("\n"),
+        "bot",
+      );
+
+      addOption(isHindi ? "👁 पूरी Role Profile खोलें" : "👁 Open the full Role Profile", () =>
+        navigateWithChatOpen(profile.url),
+      );
+      addOption(isHindi ? "✅ Approve करें" : "✅ Approve", () => askDecisionComment("approve"));
+      addOption(isHindi ? "❌ Reject करें" : "❌ Reject", () => askDecisionComment("reject"));
+      approvalMenuButtons();
+    }
+
+    /**
+     * Approve or reject, with an optional comment written in a box right in the chat.
+     * Nothing has to be written: the button sends the decision with or without one.
+     */
+    function askDecisionComment(action) {
+      const isHindi = selectedLanguage === "hi";
+      const approving = action === "approve";
+      approvalFlow.action = action;
+      approvalFlow.comment = "";
+      approvalFlow.step = "comment";
+
+      addMessage(approving ? "Approve" : "Reject", "user");
+      addMessage(
+        approving
+          ? isHindi
+            ? "Author के लिए comment लिखें (वैकल्पिक), फिर Approve दबाएँ।"
+            : "Write a comment for the author (optional), then press Approve."
+          : isHindi
+            ? "Reject करने का कारण या comment लिखें (वैकल्पिक), फिर Reject दबाएँ। यह author को भेजा जाएगा।"
+            : "Write a reason or comment for the author (optional), then press Reject. It is sent to the author.",
+        "bot",
+      );
+
+      const box = document.createElement("div");
+      box.className = "rp-chat-comment";
+
+      const textarea = document.createElement("textarea");
+      textarea.rows = 3;
+      textarea.maxLength = 1000;
+      textarea.placeholder = isHindi ? "अपना comment लिखें (वैकल्पिक)..." : "Write your comment (optional)...";
+      box.appendChild(textarea);
+
+      const send = document.createElement("button");
+      send.type = "button";
+      send.className = "rp-chat-option";
+      send.textContent = approving
+        ? isHindi ? "✅ Approve करें" : "✅ Approve"
+        : isHindi ? "❌ Reject करें" : "❌ Reject";
+      // The label says whether a comment goes with it.
+      const relabel = () => {
+        const has = textarea.value.trim() !== "";
+        send.textContent = approving
+          ? (has ? (isHindi ? "✅ Comment के साथ Approve करें" : "✅ Approve with comment") : (isHindi ? "✅ Approve करें" : "✅ Approve"))
+          : (has ? (isHindi ? "❌ Comment के साथ Reject करें" : "❌ Reject with comment") : (isHindi ? "❌ Reject करें" : "❌ Reject"));
+      };
+      textarea.addEventListener("input", relabel);
+
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.className = "rp-chat-option";
+      cancel.textContent = isHindi ? "↩️ रद्द करें" : "↩️ Cancel";
+
+      const lock = () => {
+        textarea.disabled = true;
+        messages.querySelectorAll(".rp-chat-option").forEach((o) => { o.disabled = true; });
+      };
+      send.addEventListener("click", () => {
+        approvalFlow.comment = textarea.value.trim();
+        lock();
+        if (approvalFlow.comment) addMessage(approvalFlow.comment, "user");
+        submitDecision();
+      });
+      cancel.addEventListener("click", () => {
+        lock();
+        reviewApproval(approvalFlow.profile);
+      });
+
+      box.appendChild(send);
+      box.appendChild(cancel);
+      messages.appendChild(box);
+      messages.scrollTop = messages.scrollHeight;
+      placeEndChatOption();
+      textarea.focus();
+    }
+
+    /** Typed into the chat's own input instead: it goes into the open comment box. */
+    function handleApprovalInput(question) {
+      if (approvalFlow.step !== "comment") return false;
+      const boxes = messages.querySelectorAll(".rp-chat-comment textarea:not([disabled])");
+      const box = boxes[boxes.length - 1];
+      if (!box) return false;
+      box.value = (box.value ? box.value + " " : "") + question.trim();
+      box.dispatchEvent(new Event("input"));
+      box.focus();
+      saveChatState();
+      return true;
+    }
+
+    async function submitDecision() {
+      const isHindi = selectedLanguage === "hi";
+      const { profile, action, comment } = approvalFlow;
+      approvalFlow.step = null;
+
+      addMessage(
+        action === "approve" ? (isHindi ? "Approve किया जा रहा है..." : "Approving...") : (isHindi ? "Reject किया जा रहा है..." : "Rejecting..."),
+        "bot",
+      );
+      const loading = messages.lastElementChild;
+
+      try {
+        const data = await roleProfilePost(`/role-profiles/${profile.id}/decide`, action === "approve"
+          ? { action: "approve", comment }
+          : { action: "reject", reject_reason: comment });
+        if (loading) loading.remove();
+
+        addMessage(data.message || (action === "approve" ? "Approved." : "Rejected."), "bot");
+        if (access.pending > 0) access.pending -= 1;
+        resetApprovalFlow();
+
+        addOption(isHindi ? "👁 Role Profile खोलें" : "👁 Open the Role Profile", () =>
+          navigateWithChatOpen(data.url || profile.url),
+        );
+        addOption(isHindi ? "📋 अगली प्रतीक्षारत Role Profile" : "📋 Review the next one waiting", showApprovals);
+        addOption(translations[selectedLanguage].mainMenu, showCategories);
+      } catch (error) {
+        if (loading) loading.remove();
+        // e.g. someone else acted on it first: it is no longer waiting on this person.
+        addMessage(error.message || "Unable to save the decision.", "bot");
+        approvalFlow.step = "confirm";
+        addOption("Try Again", submitDecision);
+        approvalMenuButtons();
+      }
+    }
+
+    /** On a profile page that is waiting on this person: approve or reject it from the chat. */
+    async function offerDecisionHere(profileId) {
+      try {
+        const data = await roleProfilePost("/api/chatbot/approvals", {});
+        const here = (data.profiles || []).find((p) => String(p.id) === String(profileId));
+        if (!here) return;
+        approvalFlow.profile = here;
+        addMessage(
+          selectedLanguage === "hi"
+            ? "यह Role Profile आपकी approval की प्रतीक्षा में है।"
+            : "This Role Profile is waiting for your approval.",
+          "bot",
+        );
+        addOption(selectedLanguage === "hi" ? "✅ Approve करें" : "✅ Approve", () => askDecisionComment("approve"));
+        addOption(selectedLanguage === "hi" ? "❌ Reject करें" : "❌ Reject", () => askDecisionComment("reject"));
+      } catch (error) {
+        /* nothing to offer */
+      }
     }
 
     function showHelpCategories() {
@@ -913,6 +1259,7 @@
     }
 
     async function startDesignationCreation() {
+      if (!access.canDesignate) return notAllowed();
       const t = translations[selectedLanguage];
 
       resetDesignationFlow();
@@ -1109,6 +1456,8 @@
         currentTechnicalSkill: null,
         currentAttribute: null,
         measureFrom: "",
+        // Set when an existing profile is being updated: { id, designation, mode, url }.
+        update: null,
       };
     }
 
@@ -1152,7 +1501,19 @@
       return data;
     }
 
+    // A flow this person cannot use in the portal (typed as a command, say): say so plainly.
+    function notAllowed() {
+      addMessage(
+        selectedLanguage === "hi"
+          ? "यह विकल्प आपकी भूमिका के लिए उपलब्ध नहीं है।"
+          : "This option is not available for your role.",
+        "bot",
+      );
+      addOption(translations[selectedLanguage || "en"].mainMenu, showCategories);
+    }
+
     async function startPeopleAssignment() {
+      if (!access.canAssign) return notAllowed();
       const isHindi = selectedLanguage === "hi";
 
       addMessage(
@@ -1172,6 +1533,7 @@
     }
 
     async function startAssignmentByAction(action) {
+      if (!access.canAssign) return notAllowed();
       const isHindi = selectedLanguage === "hi";
 
       window.roleProfileAssignmentAction = action;
@@ -1832,6 +2194,7 @@
     }
 
     async function startRoleProfileCreation() {
+      if (!access.canCreate) return notAllowed();
       resetRoleProfileFlow();
 
       roleProfileFlow.step = "select-sangh";
@@ -1898,14 +2261,16 @@
       }
     }
 
-    async function selectRoleProfileSangh(sangh) {
+    async function selectRoleProfileSangh(sangh, again = false) {
       roleProfileFlow.sanghCode = sangh.sangh_code;
       roleProfileFlow.sanghName = sangh.sangh_name;
       roleProfileFlow.program = String(sangh.program || "").toUpperCase();
+      roleProfileFlow.update = null;
 
       roleProfileFlow.step = "select-designation";
 
-      addMessage(sangh.sangh_name, "user");
+      // Coming back to the list ("No, choose another") does not repeat the sangh.
+      if (!again) addMessage(sangh.sangh_name, "user");
 
       addMessage(
         selectedLanguage === "hi"
@@ -1953,14 +2318,7 @@
             addOption(
               `🔒 ${designation} - ${item.taken.label || item.taken.status || "Already assigned"
               }`,
-              () => {
-                addMessage(
-                  selectedLanguage === "hi"
-                    ? "इस Designation की Role Profile पहले से मौजूद है। कृपया दूसरा Designation चुनें।"
-                    : "A Role Profile already exists for this Designation. Please select another one.",
-                  "bot",
-                );
-              },
+              () => offerProfileUpdate(sangh, item),
             );
 
             return;
@@ -1994,13 +2352,103 @@
       }
     }
 
+    // ==========================================
+    // UPDATE AN EXISTING ROLE PROFILE
+    // ==========================================
+
+    /** The designation already has a role profile: offer to update it instead. */
+    function offerProfileUpdate(sangh, item) {
+      const isHindi = selectedLanguage === "hi";
+      const status = item.taken.label || item.taken.status || "";
+
+      addMessage(item.designation, "user");
+      addMessage(
+        isHindi
+          ? `"${item.designation}" की Role Profile पहले से बनी हुई है (${status})। क्या आप इसे update करना चाहते हैं?`
+          : `A Role Profile has already been created for "${item.designation}" (${status}). Do you want to update it?`,
+        "bot",
+      );
+
+      addOption(isHindi ? "✅ हाँ, update करें" : "✅ Yes, update it", () =>
+        startProfileUpdate(sangh, item),
+      );
+      addOption(isHindi ? "↩️ नहीं, दूसरा Designation चुनें" : "↩️ No, choose another Designation", () => {
+        addMessage(isHindi ? "नहीं" : "No", "user");
+        selectRoleProfileSangh(sangh, true);
+      });
+      addOption(translations[selectedLanguage].mainMenu, showCategories);
+    }
+
+    async function startProfileUpdate(sangh, item) {
+      const isHindi = selectedLanguage === "hi";
+
+      addMessage(isHindi ? "हाँ" : "Yes", "user");
+      addMessage(isHindi ? "जाँच की जा रही है..." : "Checking the Role Profile...", "bot");
+      const loading = messages.lastElementChild;
+
+      try {
+        const data = await roleProfilePost("/api/chatbot/profile/editable", {
+          profile_id: item.taken.id,
+        });
+        if (loading) loading.remove();
+
+        // Not this person's to change (yet): say why, and keep the way forward open.
+        if (!data.canEdit) {
+          addMessage(data.message, "bot");
+          if (data.url) {
+            addOption(isHindi ? "👁 Role Profile देखें" : "👁 Open this Role Profile", () =>
+              navigateWithChatOpen(data.url),
+            );
+          }
+          addOption(isHindi ? "↩️ दूसरा Designation चुनें" : "↩️ Choose another Designation", () =>
+            selectRoleProfileSangh(sangh, true),
+          );
+          addOption(translations[selectedLanguage].mainMenu, showCategories);
+          return;
+        }
+
+        roleProfileFlow.designationName = item.designation;
+        roleProfileFlow.program = String(item.program || roleProfileFlow.program).toUpperCase();
+        roleProfileFlow.update = {
+          id: data.id,
+          designation: item.designation,
+          mode: data.mode,
+          url: data.url,
+        };
+        roleProfileFlow.step = "entry-method";
+
+        if (data.onBehalfOf) {
+          addMessage(
+            isHindi
+              ? `आप यह update ${data.onBehalfOf} की ओर से कर रहे हैं। यह उनकी approval प्रक्रिया से जाएगा।`
+              : `You are updating this for ${data.onBehalfOf}. The update goes through their approval chain.`,
+            "bot",
+          );
+        }
+
+        showRoleProfileEntryOptions();
+      } catch (error) {
+        if (loading) loading.remove();
+        addMessage(error.message || "Unable to check this Role Profile.", "bot");
+        addOption(isHindi ? "↩️ दूसरा Designation चुनें" : "↩️ Choose another Designation", () =>
+          selectRoleProfileSangh(sangh, true),
+        );
+        addOption(translations[selectedLanguage].mainMenu, showCategories);
+      }
+    }
+
     function showRoleProfileEntryOptions() {
       const isHindi = selectedLanguage === "hi";
 
+      const updating = !!roleProfileFlow.update;
       addMessage(
-        isHindi
-          ? "आप Role Profile किस तरीके से बनाना चाहते हैं?"
-          : "How would you like to create this Role Profile?",
+        updating
+          ? isHindi
+            ? "आप Role Profile को किस तरीके से update करना चाहते हैं? नई जानकारी मौजूदा जानकारी की जगह लेगी।"
+            : "How would you like to update this Role Profile? What you enter replaces its current content."
+          : isHindi
+            ? "आप Role Profile किस तरीके से बनाना चाहते हैं?"
+            : "How would you like to create this Role Profile?",
         "bot",
       );
 
@@ -2016,8 +2464,39 @@
       );
     }
 
+    /**
+     * The sample Excel, from the same address as the portal's "Download sample Excel" button,
+     * so both always give the current format (this year's Outcomes Measurability columns and
+     * Key Outcome No. included). Downloading does not leave the page.
+     */
+    function addSampleExcelLink() {
+      const isHindi = selectedLanguage === "hi";
+      if (!access.canSample) return notAllowed();
+      const wrapper = document.createElement("div");
+      wrapper.className = "rp-chat-message bot";
+      const text = document.createElement("div");
+      text.textContent = isHindi
+        ? "Excel का सही फ़ॉर्मेट: सैंपल फ़ाइल डाउनलोड करें, उसमें अपनी जानकारी भरें और यहीं अपलोड करें। 'How to fill' शीट में हर कॉलम समझाया गया है।"
+        : "Need the format? Download the sample, fill in your own content and upload it here. It is the complete role profile format, and its 'How to fill' sheet explains every part.";
+      const link = document.createElement("a");
+      link.href = "/role-profiles/import/sample?t=" + Date.now();
+      link.className = "rp-chat-option rp-chat-sample-link";
+      link.setAttribute("download", "Role profile - sample.xlsx");
+      link.textContent = isHindi ? "⬇️ सैंपल Excel डाउनलोड करें" : "⬇️ Download sample Excel";
+      link.style.display = "inline-block";
+      link.style.marginTop = "8px";
+      link.style.textDecoration = "none";
+      wrapper.appendChild(text);
+      wrapper.appendChild(link);
+      messages.appendChild(wrapper);
+      messages.scrollTop = messages.scrollHeight;
+      placeEndChatOption();
+    }
+
     function openRoleProfileExcelForm() {
       roleProfileFlow.step = "excel-upload";
+
+      addSampleExcelLink();
 
       addMessage(
         "Please select your Role Profile Excel file (.xlsx). Maximum file size: 3 MB.",
@@ -2217,7 +2696,10 @@
 
         addMessage("Select the Role Profile you want to copy:", "bot");
 
-        data.profiles.forEach((profile) => {
+        // Copying the profile being updated onto itself changes nothing.
+        const updatingId = roleProfileFlow.update ? Number(roleProfileFlow.update.id) : null;
+
+        data.profiles.filter((profile) => Number(profile.id) !== updatingId).forEach((profile) => {
           addOption(
             `${profile.designation} — ${profile.sangh} (${profile.status})`,
             () => loadCloneRoleProfile(profile),
@@ -2229,6 +2711,8 @@
         if (loading) loading.remove();
 
         addMessage(error.message, "bot");
+        addOption("Try Again", openRoleProfileCloneForm);
+        addOption("Cancel", cancelRoleProfileCreation);
       }
     }
 
@@ -2280,7 +2764,9 @@
           "bot",
         );
 
-        addOption("✏️ Make Changes", function () {
+        // Updating: the copy replaces the profile's content as it is; changes can be made
+        // afterwards on its Edit page (the Create-from-copy page would start a second one).
+        if (!roleProfileFlow.update) addOption("✏️ Make Changes", function () {
           addMessage("You selected Make Changes.", "user");
 
           const sourceProfileId = sourceProfile.id;
@@ -2776,13 +3262,24 @@
 
       addMessage(summary.join("\n"), "bot");
 
+      const update = roleProfileFlow.update;
       addMessage(
-        "Please choose how you want to save this Role Profile.",
+        update
+          ? "Please choose how you want to save this update."
+          : "Please choose how you want to save this Role Profile.",
         "bot",
       );
 
-      addOption("💾 Save as Draft", () => saveRoleProfile("draft"));
-      addOption("📤 Submit for Approval", () => saveRoleProfile("submit"));
+      if (update && update.mode === "pending") {
+        // Awaiting approval: the changes are saved and it keeps its place in the queue.
+        addOption("💾 Save Changes", () => saveRoleProfile("submit"));
+      } else if (update && update.mode === "revision") {
+        // Approved: an update goes for approval as the next version; it cannot be a draft.
+        addOption("📤 Submit Update for Approval", () => saveRoleProfile("submit"));
+      } else {
+        addOption("💾 Save as Draft", () => saveRoleProfile("draft"));
+        addOption("📤 Submit for Approval", () => saveRoleProfile("submit"));
+      }
       addOption("❌ Cancel", cancelRoleProfileCreation);
     }
 
@@ -2810,9 +3307,11 @@
       roleProfileFlow.step = "saving";
 
       addMessage(
-        action === "draft"
-          ? "Saving Role Profile as Draft..."
-          : "Submitting Role Profile for Approval...",
+        roleProfileFlow.update
+          ? "Saving the update..."
+          : action === "draft"
+            ? "Saving Role Profile as Draft..."
+            : "Submitting Role Profile for Approval...",
         "bot",
       );
 
@@ -2869,7 +3368,10 @@
       });
 
       try {
-        const response = await fetch("/role-profiles/store", {
+        const saveUrl = roleProfileFlow.update
+          ? `/role-profiles/${roleProfileFlow.update.id}/update`
+          : "/role-profiles/store";
+        const response = await fetch(saveUrl, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -2928,6 +3430,7 @@
         );
 
         addOption("Try Again", () => saveRoleProfile(action));
+        addOption("Cancel", cancelRoleProfileCreation);
       }
     }
 
@@ -3241,13 +3744,180 @@
       return false;
     }
 
-    async function showProfiles() {
+    // ==========================================
+    // VIEW ROLE PROFILES: a menu — my own, my team's, and (leaders) any sangh's
+    // ==========================================
+    function showProfiles() {
       const isHindi = selectedLanguage === "hi";
 
+      addMessage(viewProfilesLabel().replace(/^👁\s*/, ""), "user");
       addMessage(
-        isHindi ? "रोल प्रोफ़ाइल देखें" : "View Role Profiles",
-        "user",
+        isHindi ? "आप कौन-सी Role Profiles देखना चाहेंगे?" : "Which Role Profiles would you like to view?",
+        "bot",
       );
+
+      addOption(
+        access.canBrowse
+          ? isHindi ? "📄 मेरी Role Profiles" : "📄 My Role Profiles"
+          : isHindi ? "📄 मेरी Role Profile" : "📄 My Role Profile",
+        showOwnProfiles,
+      );
+      addOption(
+        isHindi ? "👥 मेरी टीम की Role Profiles" : "👥 My Team's Role Profiles",
+        showTeamProfiles,
+      );
+      if (access.canPickSangh) {
+        addOption(
+          isHindi ? "🏢 Sangh चुनकर Role Profiles देखें (cross-functional भी)" : "🏢 Role Profiles by Sangh (cross-functional too)",
+          showSanghPicker,
+        );
+      }
+      addOption(translations[selectedLanguage].mainMenu, showCategories);
+    }
+
+    /** One button per person with a role profile in force; opens it read-only. */
+    function listPeopleProfiles(people, relationLabels) {
+      people.forEach((person) => {
+        const tag = relationLabels && relationLabels[person.relation] ? ` (${relationLabels[person.relation]})` : "";
+        addOption(
+          `${person.name}${tag} | ${person.designation || person.profile.designation} | ${person.emp_code}`,
+          () => navigateWithChatOpen(person.profile.url),
+        );
+      });
+    }
+
+    async function showTeamProfiles() {
+      const isHindi = selectedLanguage === "hi";
+      addMessage(isHindi ? "मेरी टीम की Role Profiles" : "My Team's Role Profiles", "user");
+      addMessage(isHindi ? "आपकी टीम लोड हो रही है..." : "Loading your team...", "bot");
+      const loading = messages.lastElementChild;
+
+      try {
+        const data = await roleProfilePost("/api/chatbot/team", {});
+        if (loading) loading.remove();
+
+        if (!data.members.length) {
+          addMessage(
+            data.total
+              ? isHindi
+                ? `आपकी टीम के ${data.total} मेंबर में से किसी की Role Profile अभी लागू नहीं है।`
+                : `None of the ${data.total} people in your team has a Role Profile in force yet.`
+              : isHindi ? "आपकी टीम में अभी कोई दर्ज नहीं है।" : "Nobody is recorded in your team yet.",
+            "bot",
+          );
+        } else {
+          addMessage(
+            isHindi
+              ? `आपकी टीम के ${data.total} मेंबर में से ${data.members.length} की Role Profile लागू है। देखने के लिए किसी को चुनें (असेसमेंट स्कोर नहीं दिखते):`
+              : `${data.members.length} of the ${data.total} people in your team have a Role Profile in force. Pick one to view it (assessment scores are not shown):`,
+            "bot",
+          );
+          listPeopleProfiles(data.members, isHindi
+            ? { leader: "आपके लीडर", member: "आपके अधीन", teammate: "साथी" }
+            : { leader: "your leader", member: "you lead", teammate: "teammate" });
+        }
+
+        if (data.can_pick_sangh && access.canPickSangh) {
+          addOption(
+            isHindi ? "🏢 कोई दूसरा Sangh चुनें" : "🏢 Pick another Sangh",
+            showSanghPicker,
+          );
+        }
+        addOption(isHindi ? "← वापस" : "← Back", showProfiles);
+        addOption(translations[selectedLanguage].mainMenu, showCategories);
+      } catch (error) {
+        if (loading) loading.remove();
+        console.error("Team Role Profiles error:", error);
+        addMessage(error.message || "Unable to load your team.", "bot");
+        addOption(isHindi ? "← वापस" : "← Back", showProfiles);
+        addOption(translations[selectedLanguage].mainMenu, showCategories);
+      }
+    }
+
+    async function showSanghPicker() {
+      const isHindi = selectedLanguage === "hi";
+      if (!access.canPickSangh) return notAllowed();
+
+      addMessage(isHindi ? "Sangh चुनें" : "Pick a Sangh", "user");
+      addMessage(isHindi ? "Sangh लोड हो रहे हैं..." : "Loading Sanghs...", "bot");
+      const loading = messages.lastElementChild;
+
+      try {
+        const data = await roleProfilePost("/api/chatbot/browse/sanghs", {});
+        if (loading) loading.remove();
+
+        if (!data.sanghs.length) {
+          addMessage(isHindi ? "कोई Sangh उपलब्ध नहीं है।" : "No Sanghs are available.", "bot");
+        } else {
+          addMessage(
+            isHindi
+              ? "कोई भी Sangh चुनें — अपना या किसी दूसरे फ़ंक्शन का (cross-functional):"
+              : "Pick any Sangh — your own or a cross-functional one:",
+            "bot",
+          );
+          data.sanghs.forEach((sangh) => {
+            addOption(`${sangh.sangh_name} (${sangh.program})`, () => showSanghProfiles(sangh));
+          });
+        }
+        addOption(isHindi ? "← वापस" : "← Back", showProfiles);
+        addOption(translations[selectedLanguage].mainMenu, showCategories);
+      } catch (error) {
+        if (loading) loading.remove();
+        console.error("Sangh picker error:", error);
+        addMessage(error.message || "Unable to load Sanghs.", "bot");
+        addOption(translations[selectedLanguage].mainMenu, showCategories);
+      }
+    }
+
+    async function showSanghProfiles(sangh) {
+      const isHindi = selectedLanguage === "hi";
+      addMessage(sangh.sangh_name, "user");
+      addMessage(
+        isHindi ? "इस Sangh की Role Profiles लोड हो रही हैं..." : "Loading the Role Profiles of this Sangh...",
+        "bot",
+      );
+      const loading = messages.lastElementChild;
+
+      try {
+        const data = await roleProfilePost("/api/chatbot/browse/sangh", { sangh_code: sangh.sangh_code });
+        if (loading) loading.remove();
+
+        if (!data.members.length && !data.unheld.length) {
+          addMessage(
+            isHindi ? "इस Sangh में अभी कोई Role Profile लागू नहीं है।" : "No Role Profile is in force in this Sangh yet.",
+            "bot",
+          );
+        } else {
+          if (data.members.length) {
+            addMessage(
+              isHindi
+                ? `${data.total} मेंबर में से ${data.members.length} की Role Profile लागू है। देखने के लिए किसी को चुनें:`
+                : `${data.members.length} of ${data.total} members have a Role Profile in force. Pick one to view it:`,
+              "bot",
+            );
+            listPeopleProfiles(data.members);
+          }
+          if (data.unheld.length) {
+            addMessage(
+              isHindi ? "लागू Role Profiles जिन्हें अभी कोई नहीं रखता:" : "Role Profiles in force that nobody holds right now:",
+              "bot",
+            );
+            data.unheld.forEach((p) => addOption(`📄 ${p.designation}`, () => navigateWithChatOpen(p.url)));
+          }
+        }
+        addOption(isHindi ? "← Sangh सूची पर वापस" : "← Back to Sanghs", showSanghPicker);
+        addOption(translations[selectedLanguage].mainMenu, showCategories);
+      } catch (error) {
+        if (loading) loading.remove();
+        console.error("Sangh Role Profiles error:", error);
+        addMessage(error.message || "Unable to load this Sangh.", "bot");
+        addOption(isHindi ? "← Sangh सूची पर वापस" : "← Back to Sanghs", showSanghPicker);
+        addOption(translations[selectedLanguage].mainMenu, showCategories);
+      }
+    }
+
+    async function showOwnProfiles() {
+      const isHindi = selectedLanguage === "hi";
 
       addMessage(
         isHindi
@@ -3296,9 +3966,9 @@
         }
 
         addMessage(
-          isHindi
-            ? "कृपया Role Profile चुनें।"
-            : "Please select a Role Profile.",
+          !access.canBrowse && data.profiles.length === 1
+            ? isHindi ? "यह आपकी Role Profile है।" : "Here is your Role Profile."
+            : isHindi ? "कृपया Role Profile चुनें।" : "Please select a Role Profile.",
           "bot",
         );
 
@@ -3316,19 +3986,22 @@
           );
         });
 
-        addMessage(
-          isHindi
-            ? "क्या आप कोई दूसरी Role Profile देखना चाहेंगे?"
-            : "Would you like to view another Role Profile?",
-          "bot",
-        );
+        // Only those who look through many role profiles are offered another.
+        if (access.canBrowse) {
+          addMessage(
+            isHindi
+              ? "क्या आप कोई दूसरी Role Profile देखना चाहेंगे?"
+              : "Would you like to view another Role Profile?",
+            "bot",
+          );
 
-        addOption(
-          isHindi
-            ? "👁 दूसरी Role Profile देखें"
-            : "👁 View Another Role Profile",
-          showProfiles,
-        );
+          addOption(
+            isHindi
+              ? "👁 दूसरी Role Profile देखें"
+              : "👁 View Another Role Profile",
+            showProfiles,
+          );
+        }
 
         addOption(translations[selectedLanguage].mainMenu, showCategories);
         addOption(
@@ -3664,6 +4337,27 @@
         return true;
       }
 
+      // Not while a role profile or designation is being typed in: that text is content.
+      const busy = !!roleProfileFlow.step || !!(designationFlow && designationFlow.step);
+
+      // "sample excel", "excel format", "सैंपल" — the same sample as the portal's button.
+      if (
+        !busy && (
+        q.includes("sample") ||
+        q.includes("सैंपल") ||
+        q.includes("excel format") ||
+        q.includes("excel template"))
+      ) {
+        addSampleExcelLink();
+        return true;
+      }
+
+      // "team role profile", "my team" — the team's role profiles in force.
+      if (!busy && q.includes("team") && (q.includes("profile") || q.includes("प्रोफ़ाइल") || q === "my team")) {
+        showTeamProfiles();
+        return true;
+      }
+
       return false;
     }
 
@@ -3720,6 +4414,12 @@
 
       if (!question || !selectedLanguage) return;
 
+      // A comment box is open (approve / reject): what is typed belongs in it.
+      if (handleApprovalInput(question)) {
+        chatInput.value = "";
+        return;
+      }
+
       messages.querySelectorAll(".rp-chat-option").forEach((option) => {
         option.disabled = true;
       });
@@ -3728,6 +4428,14 @@
       chatInput.value = "";
 
       if (handleSpecialCommands(question)) return;
+      if (
+        access.canApprove &&
+        /\b(approve|approval|approvals|reject|pending)\b|मंजूरी|स्वीकृत|अस्वीकार/.test(normalize(question)) &&
+        !/\bhow\b|कैसे/.test(normalize(question))
+      ) {
+        showApprovals();
+        return;
+      }
       const profileRequest = normalize(question);
 
       if (
@@ -3949,7 +4657,10 @@
       }
     });
 
-    endButton.addEventListener("click", function () {
+    endButton.addEventListener("click", endChat);
+
+    /** End the conversation: forget it, reset every flow and close the window. */
+    function endChat() {
       // Clear saved chatbot conversation
       clearSavedChatState();
 
@@ -3963,6 +4674,7 @@
       };
 
       resetRoleProfileFlow();
+      resetApprovalFlow();
 
       messages.innerHTML = "";
       chatForm.hidden = true;
@@ -3972,13 +4684,15 @@
       saveChatState();
 
       closeChatWindow();
-    });
+    }
 
     const restored = restoreChatState();
 
-    if (!restored) {
+    // Only the messages' text is remembered, not their buttons: a chat saved before a
+    // language was picked would come back as two questions with nothing to click.
+    if (!restored || !selectedLanguage) {
       showLanguageSelection();
-    } else if (selectedLanguage) {
+    } else {
       const createdProfile = sessionStorage.getItem("rp_created_profile");
 
       if (createdProfile === "1") {
