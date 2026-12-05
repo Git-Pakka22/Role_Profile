@@ -173,11 +173,19 @@ function parseSheet(sheet, t = EN) {
 
   /* ------------------------------------------------- title, mission, outcomes */
   const above = rows.slice(0, headerAt);
-  const firstLine = text(above.length ? above[0].cells[0] : '');
-  // A sheet that opens straight on "Mission Statement" has no designation line.
-  const designation = /^mission/i.test(firstLine) ? '' : firstLine;
   // A row's distinct non-empty cells, left to right (a merged cell repeats its value).
   const cellsOf = (row) => row.cells.map(text).filter((v, i, all) => v !== '' && v !== all[i - 1]);
+  // The designation: a "Designation | Maintenance Head" row (the sample's details block), or
+  // else the first line — unless that is a "Role Profile" title band or the mission itself.
+  let designation = '';
+  const designationRow = above.find((r) => /^designation\b/i.test(text(r.cells[0])));
+  if (designationRow) {
+    const parts = cellsOf(designationRow);
+    designation = parts.length > 1 ? parts.slice(1).join(' ') : afterLabel(parts[0] || '');
+  } else {
+    const firstLine = text(above.length ? above[0].cells[0] : '');
+    designation = /^mission/i.test(firstLine) || /role\s+profile\s*$/i.test(firstLine) ? '' : firstLine;
+  }
   // Section titles between the outcomes and the table, e.g. "Technical Competency Framework".
   const isTitle = (v) => /framework|^technical\s+(skills?|competenc)/i.test(v);
 
@@ -185,9 +193,11 @@ function parseSheet(sheet, t = EN) {
   const missionAt = above.findIndex((r) => /^mission/i.test(text(r.cells[0])));
   if (missionAt !== -1) {
     const raw = text(above[missionAt].cells[0]);
-    // "Mission: Build …" / "Mission- Build …", or a "Mission Statement" heading with the
-    // mission itself on the next line.
+    // "Mission: Build …" / "Mission- Build …"; a "Mission | Build …" row (label, then the text
+    // beside it); or a "Mission Statement" heading with the mission itself on the next line.
+    const beside = cellsOf(above[missionAt]).slice(1).join(' ');
     mission = /[:–—-]/.test(raw) ? afterLabel(raw) : raw.replace(/^mission(\s+statement)?\s*/i, '').trim();
+    if (!mission && beside) mission = beside;
     if (!mission) {
       const next = above.slice(missionAt + 1).find((r) => cellsOf(r).length);
       if (next && !/^(major\s+)?(key\s+)?outcomes?\b/i.test(cellsOf(next)[0])) mission = cellsOf(next).join(' ');

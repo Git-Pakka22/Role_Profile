@@ -280,6 +280,7 @@ details > *:not(summary) { margin: 0 16px 14px; color: var(--muted); }
         <li data-roles="all"><a href="#concepts" data-nav="concepts"><svg class="ic" aria-hidden="true"><use href="#i-bulb"/></svg><span class="en">Key ideas</span><span class="hi">मुख्य बातें</span></a></li>
         <li class="nav-group"><span class="en">Leaders</span><span class="hi">लीडर्स</span></li>
         <li data-roles="leaders admin"><a href="#create" data-nav="create"><svg class="ic" aria-hidden="true"><use href="#i-file-plus"/></svg><span class="en">Create a role profile</span><span class="hi">रोल प्रोफ़ाइल बनाना</span></a></li>
+        <li data-roles="leaders admin"><a href="#excel-format" data-nav="excel-format"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg><span class="en">Sample Excel format</span><span class="hi">सैंपल Excel फ़ॉर्मेट</span></a></li>
         <li data-roles="leaders admin"><a href="#approval-route" data-nav="approval-route"><svg class="ic" aria-hidden="true"><use href="#i-route"/></svg><span class="en">Where it goes for approval</span><span class="hi">अप्रूवल किसके पास जाता है</span></a></li>
         <li data-roles="leaders"><a href="#edit" data-nav="edit"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg><span class="en">Edit, resubmit, update</span><span class="hi">एडिट, दोबारा सबमिट, अपडेट</span></a></li>
         <li data-roles="leaders admin"><a href="#versions" data-nav="versions"><svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg><span class="en">Versions</span><span class="hi">वर्ज़न</span></a></li>
@@ -399,7 +400,7 @@ details > *:not(summary) { margin: 0 16px 14px; color: var(--muted); }
   <div class="grid2">
     <div class="tile"><h4>Dashboard</h4><p class="en">Your starting page: where role profiles stand, designations still without one, approvals waiting for you, this year's assessments and recent activity.</p><p class="hi">आपका शुरुआती पेज: रोल प्रोफ़ाइल कहाँ हैं, किन डेज़िग्नेशन की प्रोफ़ाइल अभी नहीं बनी, आपके अप्रूवल, इस साल के असेसमेंट और हाल की गतिविधि।</p></div>
     <div class="tile"><h4>Role Profiles</h4><p class="en">Every role profile you can see, with its stage, version, last updated date and your actions.</p><p class="hi">आपको दिखने वाली सभी रोल प्रोफ़ाइल — स्टेज, वर्ज़न, आख़िरी अपडेट की तारीख़ और आपके एक्शन के साथ।</p></div>
-    <div class="tile"><h4>Team Members</h4><p class="en">Your team: your leaders, the people you lead and your teammates, LDP included, each with a View Role Profile button.</p><p class="hi">आपकी टीम: आपके लीडर, जिनके आप लीडर हैं और आपके साथी (LDP सहित), हर एक के साथ View Role Profile बटन।</p></div>
+    <div class="tile"><h4>Team Members</h4><p class="en">Your team: your leaders, the people you lead and your teammates, LDP included, each with a View Role Profile button. Leaders can pick any sangh at the top, cross-functional ones included.</p><p class="hi">आपकी टीम: आपके लीडर, जिनके आप लीडर हैं और आपके साथी (LDP सहित), हर एक के साथ View Role Profile बटन। लीडर ऊपर कोई भी संघ चुन सकते हैं, cross-functional संघ भी।</p></div>
     <div class="tile"><h4>Assessments</h4><p class="en">Members to assess this year, and assessments already written.</p><p class="hi">इस साल जिनका असेसमेंट करना है, और जो पहले हो चुके हैं।</p></div>
     <div class="tile"><h4>Reports</h4><p class="en">How many role profiles are at each stage, by sangh, with filters and Excel export.</p><p class="hi">कितनी रोल प्रोफ़ाइल किस स्टेज पर हैं — संघ के हिसाब से, फ़िल्टर और Excel एक्सपोर्ट के साथ।</p></div>
     <div class="tile"><h4>Designations</h4><p class="en">Each sangh's designations; add a new one for a role nobody has held yet.</p><p class="hi">हर संघ के डेज़िग्नेशन; नई भूमिका के लिए नया डेज़िग्नेशन जोड़ें।</p></div>
@@ -467,7 +468,7 @@ details > *:not(summary) { margin: 0 16px 14px; color: var(--muted); }
   <ol class="steps en">
     <li><b>Choose the Sangh and Designation first.</b> This box is at the top and must be filled before anything else works. If the role is new, click <span class="ui">+ New designation</span>, type the name and <span class="ui">Add to this sangh</span>.</li>
     <li><b>Optional shortcuts:</b> <span class="ui">Read the sheet</span> fills the form from a Pakka-format Excel file; <span class="ui">Use as a starting point</span> copies another role profile. Both keep the sangh and designation you chose.</li>
-    <li><b>Excel format:</b> <span class="ui">Download sample Excel</span> (top right of the Create page) gives a filled-in example. Its optional <b>Key Outcome No.</b> column — only the numbers, e.g. "1, 3" — links each attribute to the outcomes it delivers, so the profile can be assessed by key outcome.</li>
+    <li><b>Excel format:</b> <span class="ui">Download sample Excel</span> (top right of the Create page, or the link the chatbot shows under Upload Excel, or type "sample excel" in the chat) gives a complete, filled-in role profile: 9 technical skills with 3 attributes each — see <a href="#excel-format">Sample Excel format</a>. It is for RP Creators, RP Approvers, the PSP Approver and the LDP Admin; it is also on the Role Profiles page and in the chatbot's main menu. Its optional <b>Key Outcome No.</b> column — only the numbers, e.g. "1, 3" — links each attribute to the outcomes it delivers, so the profile can be assessed by key outcome.</li>
     <li><b>Outcomes Measurability:</b> pick the three years at the top of Technical Skills (e.g. 2026-27, 2027-28, 2028-29) and give each skill a measurable target for each year. In Excel these are three year columns between Attribute and Weightage, under an "Outcomes Measurability" heading.</li>
     <li><b>Mission</b> — one or two sentences on why the role exists.</li>
     <li><b>Key outcomes</b> — up to 3 for a PSP profile, 3 to 5 for an LDP profile.</li>
@@ -477,7 +478,7 @@ details > *:not(summary) { margin: 0 16px 14px; color: var(--muted); }
   <ol class="steps hi">
     <li><b>सबसे पहले संघ और डेज़िग्नेशन चुनें।</b> यह बॉक्स सबसे ऊपर है और इसे भरे बिना आगे कुछ नहीं होगा। अगर भूमिका नई है तो <span class="ui">+ New designation</span> पर क्लिक करें, नाम लिखें और <span class="ui">Add to this sangh</span> दबाएँ।</li>
     <li><b>शॉर्टकट (वैकल्पिक):</b> <span class="ui">Read the sheet</span> से पक्का फ़ॉर्मेट की Excel फ़ाइल से फ़ॉर्म भर जाता है; <span class="ui">Use as a starting point</span> से किसी दूसरी प्रोफ़ाइल की कॉपी बनती है। दोनों में आपका चुना संघ और डेज़िग्नेशन बना रहता है।</li>
-    <li><b>Excel फ़ॉर्मेट:</b> <span class="ui">Download sample Excel</span> (Create पेज पर ऊपर दाईं ओर) से भरा हुआ उदाहरण मिलता है। उसका वैकल्पिक <b>Key Outcome No.</b> कॉलम — केवल नंबर, जैसे "1, 3" — हर एट्रिब्यूट को उसके मुख्य परिणामों से जोड़ता है, ताकि प्रोफ़ाइल का असेसमेंट मुख्य परिणाम के अनुसार हो सके।</li>
+    <li><b>Excel फ़ॉर्मेट:</b> <span class="ui">Download sample Excel</span> (Create पेज पर ऊपर दाईं ओर, या चैटबॉट में Upload Excel के साथ दिखने वाला लिंक, या चैट में "sample excel" लिखें) से पूरी भरी हुई रोल प्रोफ़ाइल मिलती है: 9 टेक्निकल स्किल, हर एक में 3 एट्रिब्यूट — देखें <a href="#excel-format">सैंपल Excel फ़ॉर्मेट</a>। यह RP Creator, RP Approver, PSP Approver और LDP Admin के लिए है; Role Profiles पेज और चैटबॉट के मुख्य मेन्यू में भी मिलता है। उसका वैकल्पिक <b>Key Outcome No.</b> कॉलम — केवल नंबर, जैसे "1, 3" — हर एट्रिब्यूट को उसके मुख्य परिणामों से जोड़ता है, ताकि प्रोफ़ाइल का असेसमेंट मुख्य परिणाम के अनुसार हो सके।</li>
     <li><b>परिणाम मापन (Outcomes Measurability):</b> Technical Skills के ऊपर तीन वर्ष चुनें (जैसे 2026-27, 2027-28, 2028-29) और हर स्किल के लिए हर वर्ष का मापने योग्य लक्ष्य लिखें। Excel में ये Attribute और Weightage के बीच "Outcomes Measurability" शीर्षक के नीचे तीन वर्ष-कॉलम होते हैं।</li>
     <li><b>मिशन</b> — एक-दो वाक्य कि यह भूमिका क्यों है।</li>
     <li><b>Key Outcomes</b> — PSP प्रोफ़ाइल में 3 तक, LDP प्रोफ़ाइल में 3 से 5।</li>
@@ -489,6 +490,52 @@ details > *:not(summary) { margin: 0 16px 14px; color: var(--muted); }
     <figcaption><span class="en">The Create form: the required <b>Sangh &amp; Designation</b> box first, then Excel import, copy from an existing profile, and the note saying where it will go for approval.</span><span class="hi">Create फ़ॉर्म: सबसे ऊपर ज़रूरी <b>Sangh &amp; Designation</b> बॉक्स, फिर Excel इम्पोर्ट, मौजूदा प्रोफ़ाइल से कॉपी, और नोट कि अप्रूवल किसके पास जाएगा।</span></figcaption>
   </figure>
   <div class="note warn"><strong><span class="en">Save buttons stay grey?</span><span class="hi">सेव बटन ग्रे ही हैं?</span></strong><span class="en">Check the sangh and designation are chosen and the weight totals at the bottom of the form are green.</span><span class="hi">देखें कि संघ और डेज़िग्नेशन चुने हैं और फ़ॉर्म के नीचे वेटेज का जोड़ हरा है।</span></div>
+</section>
+
+<!-- ============================================================ excel format -->
+<section id="excel-format" class="card sec" data-roles="leaders admin">
+  <h2 class="sec-title"><span class="sec-ic"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg></span><span class="sec-name"><span class="en">Sample Excel format</span><span class="hi">सैंपल Excel फ़ॉर्मेट</span></span> <span class="who">RP Creator · RP Approver · PSP Approver · LDP Admin</span></h2>
+  <p class="lead en">The sample Excel is a complete role profile you can copy: the Mission, the Key Outcomes and the full skills table. You choose the Sangh and Designation on the form; the RP Creator and approvers come from the member records, so the sheet does not carry them. The portal and the chatbot give the same file, always in the current format.</p>
+  <p class="lead hi">सैंपल Excel एक पूरी रोल प्रोफ़ाइल है जिसे आप कॉपी कर सकते हैं: मिशन, मुख्य परिणाम और पूरी स्किल टेबल। संघ और डेज़िग्नेशन फ़ॉर्म पर चुने जाते हैं; RP Creator और अप्रूवर मेंबर रिकॉर्ड से आते हैं, इसलिए शीट में नहीं हैं। पोर्टल और चैटबॉट दोनों से एक ही फ़ाइल मिलती है, हमेशा नए फ़ॉर्मेट में।</p>
+  <h3><span class="en">Where to download it</span><span class="hi">कहाँ से डाउनलोड करें</span></h3>
+  <ul class="en">
+    <li>Portal: <span class="ui">Download sample Excel</span> on the Role Profiles page, or at the top right of Create Role Profile.</li>
+    <li>Chatbot: <span class="ui">⬇️ Sample Excel (Role Profile format)</span> in the main menu, the link under Create Role Profile → <span class="ui">Upload Excel</span>, or type <i>sample excel</i>.</li>
+    <li>Only RP Creators, RP Approvers, the PSP Approver and the LDP Admin can download it.</li>
+  </ul>
+  <ul class="hi">
+    <li>पोर्टल: Role Profiles पेज पर, या Create Role Profile में ऊपर दाईं ओर <span class="ui">Download sample Excel</span>।</li>
+    <li>चैटबॉट: मुख्य मेन्यू में <span class="ui">⬇️ सैंपल Excel (Role Profile फ़ॉर्मेट)</span>, नई Role Profile बनाएं → <span class="ui">Upload Excel</span> के साथ दिया लिंक, या <i>sample excel</i> लिखें।</li>
+    <li>इसे केवल RP Creator, RP Approver, PSP Approver और LDP Admin डाउनलोड कर सकते हैं।</li>
+  </ul>
+  <h3><span class="en">What is in the "Role Profile" sheet, top to bottom</span><span class="hi">"Role Profile" शीट में ऊपर से नीचे क्या है</span></h3>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th><span class="en">Part</span><span class="hi">हिस्सा</span></th><th><span class="en">What to write</span><span class="hi">क्या लिखें</span></th></tr></thead>
+    <tbody>
+      <tr><td>Mission</td><td><span class="en">One or two sentences on why the role exists.</span><span class="hi">एक-दो वाक्य कि यह भूमिका क्यों है।</span></td></tr>
+      <tr><td>Key Outcomes</td><td><span class="en">One per row, numbered 1, 2, 3. PSP: up to 3. LDP: 3 to 5.</span><span class="hi">हर पंक्ति में एक, नंबर 1, 2, 3। PSP: 3 तक। LDP: 3 से 5।</span></td></tr>
+      <tr><td><span class="en">The table</span><span class="hi">टेबल</span></td><td><span class="en">9 technical skills (the most a profile can have), each with 3 attributes (the most per skill), and a <b>Total</b> row at the end.</span><span class="hi">9 टेक्निकल स्किल (एक प्रोफ़ाइल में अधिकतम), हर एक में 3 एट्रिब्यूट (हर स्किल में अधिकतम), और आखिर में <b>Total</b> पंक्ति।</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3><span class="en">The table columns</span><span class="hi">टेबल के कॉलम</span></h3>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th><span class="en">Column</span><span class="hi">कॉलम</span></th><th><span class="en">What to write</span><span class="hi">क्या लिखें</span></th></tr></thead>
+    <tbody>
+      <tr><td>SN</td><td><span class="en">The skill's number, 1 to 9.</span><span class="hi">स्किल का नंबर, 1 से 9।</span></td></tr>
+      <tr><td>Technical Skills</td><td><span class="en">Each skill once. Merging its cell over its 3 attribute rows is fine.</span><span class="hi">हर स्किल एक बार। उसके सेल को उसकी 3 एट्रिब्यूट पंक्तियों पर मर्ज कर सकते हैं।</span></td></tr>
+      <tr><td>Attribute</td><td><span class="en">One attribute per row, up to 3 per skill.</span><span class="hi">हर पंक्ति में एक एट्रिब्यूट, हर स्किल में 3 तक।</span></td></tr>
+      <tr><td>Outcomes Measurability</td><td><span class="en">Optional. Three year columns (for example 2026-27, 2027-28, 2028-29) with the skill's target for each year. Keep the years in the second header row.</span><span class="hi">वैकल्पिक। तीन साल के कॉलम (जैसे 2026-27, 2027-28, 2028-29), हर साल के लिए स्किल का लक्ष्य। साल दूसरी हेडर पंक्ति में ही रखें।</span></td></tr>
+      <tr><td>Weightage</td><td><span class="en">The skill's weight. All 9 add up to <b>100</b>.</span><span class="hi">स्किल का वेटेज। सभी 9 का जोड़ <b>100</b>।</span></td></tr>
+      <tr><td>Sub-Weightage</td><td><span class="en">Each attribute's weight. A skill's 3 sub-weightages add up to that skill's weightage.</span><span class="hi">हर एट्रिब्यूट का वेटेज। एक स्किल के 3 सब-वेटेज का जोड़ उस स्किल के वेटेज के बराबर।</span></td></tr>
+      <tr><td>Assessment Mechanism (LDP)</td><td><span class="en">LDP profiles: how the skill is assessed. PSP profiles: leave it blank. It is not kept on a PSP profile.</span><span class="hi">LDP प्रोफ़ाइल: स्किल का असेसमेंट कैसे होगा। PSP प्रोफ़ाइल: खाली छोड़ें, PSP प्रोफ़ाइल में यह सेव नहीं होता।</span></td></tr>
+      <tr><td>Key Outcome No.</td><td><span class="en">Optional. Only the numbers of the key outcomes the attribute delivers, such as 1 or 1, 3. Leave it blank for none.</span><span class="hi">वैकल्पिक। केवल उन मुख्य परिणामों के नंबर जिन्हें एट्रिब्यूट पूरा करता है, जैसे 1 या 1, 3। कोई नहीं तो खाली छोड़ें।</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="note"><strong><span class="en">Fewer skills?</span><span class="hi">कम स्किल?</span></strong><span class="en">The sample shows the full size. A profile can have fewer skills or fewer attributes: delete the rows you do not need, then check the weightages still add up to 100 and each skill's sub-weightages still match its weightage. The <b>How to fill</b> sheet in the file repeats these rules. Nothing is saved until you submit the form.</span><span class="hi">सैंपल में पूरा आकार दिखाया गया है। प्रोफ़ाइल में कम स्किल या कम एट्रिब्यूट भी हो सकते हैं: जो पंक्तियाँ नहीं चाहिए उन्हें हटा दें, फिर देखें कि वेटेज का जोड़ अब भी 100 है और हर स्किल के सब-वेटेज उसके वेटेज के बराबर हैं। फ़ाइल की <b>How to fill</b> शीट में यही नियम दोहराए गए हैं। फ़ॉर्म सबमिट करने तक कुछ सेव नहीं होता।</span></div>
 </section>
 
 <!-- ============================================================ route -->
@@ -765,8 +812,8 @@ details > *:not(summary) { margin: 0 16px 14px; color: var(--muted); }
   </details>
   <details>
     <summary><span class="en">Who appears under Team Members?</span><span class="hi">Team Members में कौन दिखता है?</span></summary>
-    <p class="en">Your leaders, the people you lead, your teammates (everyone your leader leads), and everyone who shares one of your sangh codes (Sangh or Sangh 2), in every sangh including LDP. You can read the role profile of anyone in your team; assessment scores stay with the author and the approvers.</p>
-    <p class="hi">आपके लीडर, जिनके आप लीडर हैं, आपके साथी (जिन सबके लीडर आपके लीडर हैं), और वे सब जिनका कोई संघ कोड (Sangh या Sangh 2) आपसे मिलता है, LDP सहित हर संघ में। अपनी टीम में किसी की भी रोल प्रोफ़ाइल पढ़ सकते हैं; असेसमेंट के स्कोर केवल लेखक और अप्रूवर देखते हैं।</p>
+    <p class="en">Your leaders, the people you lead, your teammates (everyone your leader leads), and everyone who shares one of your sangh codes (Sangh or Sangh 2), in every sangh including LDP. You can read the role profile of anyone in your team; assessment scores stay with the author and the approvers. A leader (anyone a member reports to, or their RP Creator, RP Approver or Pracharak) can also pick any sangh at the top of the page — their own or a cross-functional one — and read the role profiles in force there. The chatbot does the same: View Role Profiles → My Team's Role Profiles, or Role Profiles by Sangh.</p>
+    <p class="hi">आपके लीडर, जिनके आप लीडर हैं, आपके साथी (जिन सबके लीडर आपके लीडर हैं), और वे सब जिनका कोई संघ कोड (Sangh या Sangh 2) आपसे मिलता है, LDP सहित हर संघ में। अपनी टीम में किसी की भी रोल प्रोफ़ाइल पढ़ सकते हैं; असेसमेंट के स्कोर केवल लेखक और अप्रूवर देखते हैं। लीडर (जिन्हें कोई मेंबर रिपोर्ट करता है, या उनके RP Creator, RP Approver या Pracharak) पेज के ऊपर कोई भी संघ चुन सकते हैं — अपना या cross-functional — और वहाँ लागू रोल प्रोफ़ाइल पढ़ सकते हैं। चैटबॉट में भी: रोल प्रोफ़ाइल देखें → मेरी टीम की Role Profiles, या Sangh चुनकर Role Profiles देखें।</p>
   </details>
   <details>
     <summary><span class="en">Can I change an assessment after saving?</span><span class="hi">क्या सेव करने के बाद असेसमेंट बदल सकते हैं?</span></summary>

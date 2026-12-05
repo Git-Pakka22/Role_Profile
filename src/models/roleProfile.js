@@ -274,9 +274,29 @@ async function teamCanView(profile, empCode) {
   return (await effectiveMembers(profile)).some((m) => team.has(m.emp_code));
 }
 
+/**
+ * A leader may read the live role profile of any sangh — their own or a cross-functional
+ * one — again without the assessment scores.
+ */
+async function leaderCanView(profile, empCode) {
+  if (!empCode || !isLive(profile)) return false;
+  return require('./team').isLeader(empCode);
+}
+
 async function canView(profile, empCode, isAdmin, isLdpAdmin = false) {
   if (await canViewDirect(profile, empCode, isAdmin, isLdpAdmin)) return true;
+  if (await leaderCanView(profile, empCode)) return true;
   return teamCanView(profile, empCode);
+}
+
+/** Live role profiles of one sangh, newest first — what a leader browsing it may read. */
+async function liveInSangh(sanghCode) {
+  return db.query(
+    `SELECT * FROM rp_role_profiles
+     WHERE TRIM(sangh_code) = ? AND (status = ? OR admin_action_at IS NOT NULL)
+     ORDER BY designation_name ASC`,
+    [String(sanghCode || '').trim(), STATUS.APPROVED]
+  );
 }
 
 /**
@@ -1051,7 +1071,7 @@ module.exports = {
   MIN_OUTCOMES_LDP, MAX_OUTCOMES_LDP, PROGRAM,
   STATUS, STATUS_LABELS,
   createProfile, updateProfile, find, fullProfile,
-  visibleTo, canView, canViewDirect, canEdit, isLive, hasPendingUpdate, skippedRpApprover, finalApprover, isFinalApprover, statusLabel, isPendingEdit, canSubmit, isRevision, awaiting, canActOn,
+  visibleTo, canView, canViewDirect, leaderCanView, liveInSangh, canEdit, isLive, hasPendingUpdate, skippedRpApprover, finalApprover, isFinalApprover, statusLabel, isPendingEdit, canSubmit, isRevision, awaiting, canActOn,
   membersWithDesignation, explicitMembers, effectiveMembers, assignedNames, profileForMember, assignMembers,  assignChatbotMembers, assignedMemberName, unassignMember, assignableMembers,unassignedMembersBySangh,
   activeMembersBySangh, openDesignation , sanghsForLeader, designationsForLeader, takenDesignations, profileForDesignation,
   lookupByDesignation, designationExists, designationChoices, knownDesignation, createDesignation,

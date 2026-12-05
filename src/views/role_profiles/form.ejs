@@ -31,7 +31,7 @@
                 <div class="rp-card-subtitle"><%= t("Against a designation — it stays valid as members join or leave") %></div>
             </div>
         </div>
-        <% if (!isEdit) { %>
+        <% if (!isEdit && rpCanSample) { %>
             <a class="rp-sample-btn" href="/role-profiles/import/sample" title="<%= t("A filled-in example of the Excel format, to start your sheet from") %>">
                 <i class="mdi mdi-microsoft-excel"></i> <%= t("Download sample Excel") %>
             </a>

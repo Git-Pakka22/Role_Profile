@@ -502,6 +502,15 @@
               a: [
                 "Team Members lists your team: your leaders, the people you lead, your teammates (everyone your leader leads), and everyone who shares one of your sangh codes (Sangh or Sangh 2). LDP Sanghs are included.",
                 "Use View Role Profile next to a person to read the role profile that applies to them. Assessment scores stay with the author and the approvers.",
+                "Leaders can also pick any Sangh at the top of Team Members — their own or a cross-functional one — to read the role profiles in force there. In this chat: View Role Profiles → My Team's Role Profiles, or Role Profiles by Sangh.",
+              ],
+            },
+            {
+              q: "Where do I get the sample Excel format?",
+              keywords: ["sample", "excel format", "template", "sample excel", "format"],
+              a: [
+                "RP Creators, RP Approvers, the PSP Approver and the LDP Admin can download it: choose Sample Excel in the main menu, type 'sample excel', or use Create Role Profile → Upload Excel. On the portal it is the Download sample Excel button on the Role Profiles and Create pages.",
+                "Both give the same, complete role profile format: Mission, numbered Key Outcomes, then the full table — 9 technical skills with 3 attributes each: SN | Technical Skills | Attribute | Outcomes Measurability (3 years) | Weightage | Sub-Weightage | Assessment Mechanism (LDP) | Key Outcome No., and a Total row. Delete the rows you do not need. The 'How to fill' sheet explains each part.",
               ],
             },
             {
@@ -691,6 +700,15 @@
               a: [
                 "Team Members में आपकी टीम दिखती है: आपके लीडर, जिनके आप लीडर हैं, आपके साथी (जिन सबके लीडर आपके लीडर हैं), और वे सब जिनका कोई Sangh code (Sangh या Sangh 2) आपसे मिलता है। LDP Sangh भी शामिल हैं।",
                 "किसी के आगे View Role Profile दबाकर उनकी Role Profile पढ़ें। असेसमेंट के स्कोर केवल लेखक और अप्रूवर देखते हैं।",
+                "लीडर Team Members में ऊपर कोई भी Sangh चुन सकते हैं — अपना या किसी दूसरे फ़ंक्शन का (cross-functional) — और वहाँ लागू Role Profiles पढ़ सकते हैं। इस चैट में: रोल प्रोफ़ाइल देखें → मेरी टीम की Role Profiles, या Sangh चुनकर Role Profiles देखें।",
+              ],
+            },
+            {
+              q: "सैंपल Excel फ़ॉर्मेट कहाँ मिलेगा?",
+              keywords: ["sample", "सैंपल", "excel format", "template", "फ़ॉर्मेट"],
+              a: [
+                "RP Creator, RP Approver, PSP Approver और LDP Admin इसे डाउनलोड कर सकते हैं: मुख्य मेन्यू में सैंपल Excel चुनें, 'sample excel' लिखें, या नई Role Profile बनाएं → Upload Excel चुनें। पोर्टल पर यह Role Profiles और Create पेज का Download sample Excel बटन है।",
+                "दोनों से एक ही, पूरा Role Profile फ़ॉर्मेट मिलता है: मिशन, नंबर वाले मुख्य परिणाम, फिर पूरी टेबल — 9 टेक्निकल स्किल, हर एक में 3 एट्रिब्यूट: SN | Technical Skills | Attribute | Outcomes Measurability (3 साल) | Weightage | Sub-Weightage | Assessment Mechanism (LDP) | Key Outcome No., और Total पंक्ति। जो पंक्तियाँ न चाहिए उन्हें हटा दें। 'How to fill' शीट में हर हिस्सा समझाया गया है।",
               ],
             },
             {
@@ -730,17 +748,6 @@
       if (access.canApprove) offerDecisionHere(context.profileId);
 
       const isHindi = selectedLanguage === "hi";
-
-      // A member has only their own role profile: there is no "another" to view.
-      if (!access.canBrowse) {
-        addMessage(
-          isHindi ? "आप अपनी Role Profile देख रहे हैं।" : "You are viewing your Role Profile.",
-          "bot",
-        );
-        addOption(translations[selectedLanguage].mainMenu, showCategories);
-        addOption(translations[selectedLanguage].changeLanguage, showLanguageSelection);
-        return;
-      }
 
       addMessage(
         isHindi
@@ -915,6 +922,18 @@
             ? "📝 नई Role Profile बनाएं"
             : "📝 Create Role Profile",
           startRoleProfileCreation,
+        );
+      }
+
+      // The role profile Excel format: RP Creators, RP Approvers, PSP Approver, LDP Admin.
+      if (access.canSample) {
+        addOption(
+          selectedLanguage === "hi" ? "⬇️ सैंपल Excel (Role Profile फ़ॉर्मेट)" : "⬇️ Sample Excel (Role Profile format)",
+          () => {
+            addMessage(selectedLanguage === "hi" ? "सैंपल Excel" : "Sample Excel", "user");
+            addSampleExcelLink();
+            addOption(translations[selectedLanguage].mainMenu, showCategories);
+          },
         );
       }
 
@@ -2445,8 +2464,39 @@
       );
     }
 
+    /**
+     * The sample Excel, from the same address as the portal's "Download sample Excel" button,
+     * so both always give the current format (this year's Outcomes Measurability columns and
+     * Key Outcome No. included). Downloading does not leave the page.
+     */
+    function addSampleExcelLink() {
+      const isHindi = selectedLanguage === "hi";
+      if (!access.canSample) return notAllowed();
+      const wrapper = document.createElement("div");
+      wrapper.className = "rp-chat-message bot";
+      const text = document.createElement("div");
+      text.textContent = isHindi
+        ? "Excel का सही फ़ॉर्मेट: सैंपल फ़ाइल डाउनलोड करें, उसमें अपनी जानकारी भरें और यहीं अपलोड करें। 'How to fill' शीट में हर कॉलम समझाया गया है।"
+        : "Need the format? Download the sample, fill in your own content and upload it here. It is the complete role profile format, and its 'How to fill' sheet explains every part.";
+      const link = document.createElement("a");
+      link.href = "/role-profiles/import/sample?t=" + Date.now();
+      link.className = "rp-chat-option rp-chat-sample-link";
+      link.setAttribute("download", "Role profile - sample.xlsx");
+      link.textContent = isHindi ? "⬇️ सैंपल Excel डाउनलोड करें" : "⬇️ Download sample Excel";
+      link.style.display = "inline-block";
+      link.style.marginTop = "8px";
+      link.style.textDecoration = "none";
+      wrapper.appendChild(text);
+      wrapper.appendChild(link);
+      messages.appendChild(wrapper);
+      messages.scrollTop = messages.scrollHeight;
+      placeEndChatOption();
+    }
+
     function openRoleProfileExcelForm() {
       roleProfileFlow.step = "excel-upload";
+
+      addSampleExcelLink();
 
       addMessage(
         "Please select your Role Profile Excel file (.xlsx). Maximum file size: 3 MB.",
@@ -3694,10 +3744,180 @@
       return false;
     }
 
-    async function showProfiles() {
+    // ==========================================
+    // VIEW ROLE PROFILES: a menu — my own, my team's, and (leaders) any sangh's
+    // ==========================================
+    function showProfiles() {
       const isHindi = selectedLanguage === "hi";
 
       addMessage(viewProfilesLabel().replace(/^👁\s*/, ""), "user");
+      addMessage(
+        isHindi ? "आप कौन-सी Role Profiles देखना चाहेंगे?" : "Which Role Profiles would you like to view?",
+        "bot",
+      );
+
+      addOption(
+        access.canBrowse
+          ? isHindi ? "📄 मेरी Role Profiles" : "📄 My Role Profiles"
+          : isHindi ? "📄 मेरी Role Profile" : "📄 My Role Profile",
+        showOwnProfiles,
+      );
+      addOption(
+        isHindi ? "👥 मेरी टीम की Role Profiles" : "👥 My Team's Role Profiles",
+        showTeamProfiles,
+      );
+      if (access.canPickSangh) {
+        addOption(
+          isHindi ? "🏢 Sangh चुनकर Role Profiles देखें (cross-functional भी)" : "🏢 Role Profiles by Sangh (cross-functional too)",
+          showSanghPicker,
+        );
+      }
+      addOption(translations[selectedLanguage].mainMenu, showCategories);
+    }
+
+    /** One button per person with a role profile in force; opens it read-only. */
+    function listPeopleProfiles(people, relationLabels) {
+      people.forEach((person) => {
+        const tag = relationLabels && relationLabels[person.relation] ? ` (${relationLabels[person.relation]})` : "";
+        addOption(
+          `${person.name}${tag} | ${person.designation || person.profile.designation} | ${person.emp_code}`,
+          () => navigateWithChatOpen(person.profile.url),
+        );
+      });
+    }
+
+    async function showTeamProfiles() {
+      const isHindi = selectedLanguage === "hi";
+      addMessage(isHindi ? "मेरी टीम की Role Profiles" : "My Team's Role Profiles", "user");
+      addMessage(isHindi ? "आपकी टीम लोड हो रही है..." : "Loading your team...", "bot");
+      const loading = messages.lastElementChild;
+
+      try {
+        const data = await roleProfilePost("/api/chatbot/team", {});
+        if (loading) loading.remove();
+
+        if (!data.members.length) {
+          addMessage(
+            data.total
+              ? isHindi
+                ? `आपकी टीम के ${data.total} मेंबर में से किसी की Role Profile अभी लागू नहीं है।`
+                : `None of the ${data.total} people in your team has a Role Profile in force yet.`
+              : isHindi ? "आपकी टीम में अभी कोई दर्ज नहीं है।" : "Nobody is recorded in your team yet.",
+            "bot",
+          );
+        } else {
+          addMessage(
+            isHindi
+              ? `आपकी टीम के ${data.total} मेंबर में से ${data.members.length} की Role Profile लागू है। देखने के लिए किसी को चुनें (असेसमेंट स्कोर नहीं दिखते):`
+              : `${data.members.length} of the ${data.total} people in your team have a Role Profile in force. Pick one to view it (assessment scores are not shown):`,
+            "bot",
+          );
+          listPeopleProfiles(data.members, isHindi
+            ? { leader: "आपके लीडर", member: "आपके अधीन", teammate: "साथी" }
+            : { leader: "your leader", member: "you lead", teammate: "teammate" });
+        }
+
+        if (data.can_pick_sangh && access.canPickSangh) {
+          addOption(
+            isHindi ? "🏢 कोई दूसरा Sangh चुनें" : "🏢 Pick another Sangh",
+            showSanghPicker,
+          );
+        }
+        addOption(isHindi ? "← वापस" : "← Back", showProfiles);
+        addOption(translations[selectedLanguage].mainMenu, showCategories);
+      } catch (error) {
+        if (loading) loading.remove();
+        console.error("Team Role Profiles error:", error);
+        addMessage(error.message || "Unable to load your team.", "bot");
+        addOption(isHindi ? "← वापस" : "← Back", showProfiles);
+        addOption(translations[selectedLanguage].mainMenu, showCategories);
+      }
+    }
+
+    async function showSanghPicker() {
+      const isHindi = selectedLanguage === "hi";
+      if (!access.canPickSangh) return notAllowed();
+
+      addMessage(isHindi ? "Sangh चुनें" : "Pick a Sangh", "user");
+      addMessage(isHindi ? "Sangh लोड हो रहे हैं..." : "Loading Sanghs...", "bot");
+      const loading = messages.lastElementChild;
+
+      try {
+        const data = await roleProfilePost("/api/chatbot/browse/sanghs", {});
+        if (loading) loading.remove();
+
+        if (!data.sanghs.length) {
+          addMessage(isHindi ? "कोई Sangh उपलब्ध नहीं है।" : "No Sanghs are available.", "bot");
+        } else {
+          addMessage(
+            isHindi
+              ? "कोई भी Sangh चुनें — अपना या किसी दूसरे फ़ंक्शन का (cross-functional):"
+              : "Pick any Sangh — your own or a cross-functional one:",
+            "bot",
+          );
+          data.sanghs.forEach((sangh) => {
+            addOption(`${sangh.sangh_name} (${sangh.program})`, () => showSanghProfiles(sangh));
+          });
+        }
+        addOption(isHindi ? "← वापस" : "← Back", showProfiles);
+        addOption(translations[selectedLanguage].mainMenu, showCategories);
+      } catch (error) {
+        if (loading) loading.remove();
+        console.error("Sangh picker error:", error);
+        addMessage(error.message || "Unable to load Sanghs.", "bot");
+        addOption(translations[selectedLanguage].mainMenu, showCategories);
+      }
+    }
+
+    async function showSanghProfiles(sangh) {
+      const isHindi = selectedLanguage === "hi";
+      addMessage(sangh.sangh_name, "user");
+      addMessage(
+        isHindi ? "इस Sangh की Role Profiles लोड हो रही हैं..." : "Loading the Role Profiles of this Sangh...",
+        "bot",
+      );
+      const loading = messages.lastElementChild;
+
+      try {
+        const data = await roleProfilePost("/api/chatbot/browse/sangh", { sangh_code: sangh.sangh_code });
+        if (loading) loading.remove();
+
+        if (!data.members.length && !data.unheld.length) {
+          addMessage(
+            isHindi ? "इस Sangh में अभी कोई Role Profile लागू नहीं है।" : "No Role Profile is in force in this Sangh yet.",
+            "bot",
+          );
+        } else {
+          if (data.members.length) {
+            addMessage(
+              isHindi
+                ? `${data.total} मेंबर में से ${data.members.length} की Role Profile लागू है। देखने के लिए किसी को चुनें:`
+                : `${data.members.length} of ${data.total} members have a Role Profile in force. Pick one to view it:`,
+              "bot",
+            );
+            listPeopleProfiles(data.members);
+          }
+          if (data.unheld.length) {
+            addMessage(
+              isHindi ? "लागू Role Profiles जिन्हें अभी कोई नहीं रखता:" : "Role Profiles in force that nobody holds right now:",
+              "bot",
+            );
+            data.unheld.forEach((p) => addOption(`📄 ${p.designation}`, () => navigateWithChatOpen(p.url)));
+          }
+        }
+        addOption(isHindi ? "← Sangh सूची पर वापस" : "← Back to Sanghs", showSanghPicker);
+        addOption(translations[selectedLanguage].mainMenu, showCategories);
+      } catch (error) {
+        if (loading) loading.remove();
+        console.error("Sangh Role Profiles error:", error);
+        addMessage(error.message || "Unable to load this Sangh.", "bot");
+        addOption(isHindi ? "← Sangh सूची पर वापस" : "← Back to Sanghs", showSanghPicker);
+        addOption(translations[selectedLanguage].mainMenu, showCategories);
+      }
+    }
+
+    async function showOwnProfiles() {
+      const isHindi = selectedLanguage === "hi";
 
       addMessage(
         isHindi
@@ -4114,6 +4334,27 @@
         q === "मुख्य मेन्यू"
       ) {
         showCategories();
+        return true;
+      }
+
+      // Not while a role profile or designation is being typed in: that text is content.
+      const busy = !!roleProfileFlow.step || !!(designationFlow && designationFlow.step);
+
+      // "sample excel", "excel format", "सैंपल" — the same sample as the portal's button.
+      if (
+        !busy && (
+        q.includes("sample") ||
+        q.includes("सैंपल") ||
+        q.includes("excel format") ||
+        q.includes("excel template"))
+      ) {
+        addSampleExcelLink();
+        return true;
+      }
+
+      // "team role profile", "my team" — the team's role profiles in force.
+      if (!busy && q.includes("team") && (q.includes("profile") || q.includes("प्रोफ़ाइल") || q === "my team")) {
+        showTeamProfiles();
         return true;
       }
 

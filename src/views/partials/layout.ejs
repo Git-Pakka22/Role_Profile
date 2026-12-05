@@ -194,6 +194,11 @@
     // Leaders (RP Creator, RP Approver, Pracharak), the PSP Approver and the LDP Admin look
     // through many role profiles; a member only has the one that applies to them.
     canBrowse: rpLeads > 0 || me.isAdmin || me.isLdpAdmin,
+    // Leaders (in any lead column), the PSP Approver and the LDP Admin pick a sangh —
+    // cross-functional ones included — and read the role profiles in force there.
+    canPickSangh: rpIsLeader || me.isAdmin || me.isLdpAdmin,
+    // RP Creators, RP Approvers, the PSP Approver and the LDP Admin: the sample Excel format.
+    canSample: rpCanSample,
     // RP Approvers with something waiting on them, the PSP Approver and the LDP Admin.
     canApprove: rpPending > 0 || me.isAdmin || me.isLdpAdmin,
     pending: rpPending,

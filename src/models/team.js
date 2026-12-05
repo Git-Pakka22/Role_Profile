@@ -159,4 +159,43 @@ async function resignations(codes) {
   return out;
 }
 
-module.exports = { teamOf, codesOf, liveProfiles, resignations };
+/**
+ * Is this person a leader — named by at least one active member in one of the lead
+ * columns (leader_id, reportto, RP Creator, RP Approver, Pracharak)? Leaders may pick any
+ * sangh, their own or another function's, and read the live role profiles in it.
+ */
+async function isLeader(code) {
+  code = clean(code);
+  if (!code || !isPerson(code)) return false;
+  const row = await db.first(
+    `SELECT 1 AS yes FROM tbl_employee e
+     WHERE e.status = ? AND e.emp_code <> ? AND ${scope.personCondition('e')}
+       AND (${LEAD_COLUMNS.map((c) => `TRIM(e.${c}) = ?`).join(' OR ')})
+     LIMIT 1`,
+    [ACTIVE, code, ...LEAD_COLUMNS.map(() => code)]
+  );
+  return !!row;
+}
+
+/**
+ * The sanghs a leader can pick from: every sangh with an active member, PSP and LDP alike —
+ * the leader's own and the cross-functional ones.
+ */
+async function browsableSanghs() {
+  return require('./roleProfile').allSanghs();
+}
+
+/** Active members of a sangh — by sangh_code or sangh2 — for a leader browsing it. */
+async function sanghMembers(sanghCode) {
+  const code = clean(sanghCode).toUpperCase();
+  if (!code) return [];
+  return db.query(
+    `SELECT ${FIELDS} FROM tbl_employee e
+     WHERE e.status = ? AND ${scope.personCondition('e')} AND TRIM(e.name) <> ''
+       AND (UPPER(TRIM(e.sangh_code)) = ? OR UPPER(TRIM(e.sangh2)) = ?)
+     ORDER BY TRIM(e.name) ASC`,
+    [ACTIVE, ACTIVE, code, code]
+  );
+}
+
+module.exports = { teamOf, codesOf, liveProfiles, resignations, isLeader, browsableSanghs, sanghMembers };

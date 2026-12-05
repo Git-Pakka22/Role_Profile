@@ -889,5 +889,10 @@ module.exports = {
   "Approving gives final approval: it becomes the version in force.": "Approve करने पर अंतिम स्वीकृति मिलेगी: यही लागू वर्ज़न बन जाएगा।",
   "On resignation": "इस्तीफ़ा दिया",
   "decision pending": "निर्णय बाकी",
-  "Resignation status: {status}": "इस्तीफ़े की स्थिति: {status}"
+  "Resignation status: {status}": "इस्तीफ़े की स्थिति: {status}",
+  "My team": "मेरी टीम",
+  "Show": "दिखाएं",
+  "As a leader you can pick any sangh above, including cross-functional ones, to read the role profiles in force there.": "लीडर के रूप में आप ऊपर कोई भी संघ चुन सकते हैं, दूसरे फ़ंक्शन (cross-functional) के संघ भी, और वहाँ लागू रोल प्रोफ़ाइल पढ़ सकते हैं।",
+  "Nobody active is recorded in this sangh.": "इस संघ में अभी कोई सक्रिय मेंबर दर्ज नहीं है।",
+  "Only RP Creators, RP Approvers, the PSP Approver and the LDP Admin can download the sample Excel.": "सैंपल Excel केवल RP Creator, RP Approver, PSP Approver और LDP Admin डाउनलोड कर सकते हैं।"
 };

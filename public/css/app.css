@@ -2890,3 +2890,10 @@ html[lang="hi"] .rp-nav-section, html[lang="hi"] th, html[lang="hi"] .rp-mini-la
 .rp-resign-tag { display: inline-flex; align-items: center; gap: 4px; width: fit-content; margin-top: 3px; padding: 1px 9px;
     border-radius: 50px; font-size: 0.7rem; font-weight: 800; color: var(--yellow-dark);
     background: rgba(248, 169, 27, 0.12); border: 1px solid rgba(248, 169, 27, 0.4); }
+
+/* Team Members: a leader picks any sangh, cross-functional ones included */
+.rp-team-sangh-pick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; position: relative; z-index: 1; }
+.rp-team-sangh-pick label { font-weight: 700; font-size: 0.85rem; color: var(--maroon); display: inline-flex; align-items: center; gap: 4px; margin: 0; }
+.rp-team-sangh-pick select { min-width: 240px; max-width: 100%; padding: 8px 12px; border-radius: 10px;
+    border: 1px solid var(--border-color); background: #FFFFFF; font-size: 0.9rem; }
+@media (max-width: 640px) { .rp-team-sangh-pick { width: 100%; margin-top: 12px; } .rp-team-sangh-pick select { flex: 1; min-width: 0; } }

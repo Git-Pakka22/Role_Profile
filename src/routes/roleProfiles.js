@@ -306,6 +306,10 @@ async function validateSubmission(body, actor, exceptId = null, locked = null, t
       return t('LDP role profiles need at least {min} key outcomes (up to {max}) — only {n} given.',
         { min: roleProfile.MIN_OUTCOMES_LDP, max: roleProfile.MAX_OUTCOMES_LDP, n: named.length });
     }
+  } else {
+    // Assessment Mechanism is an LDP field: a PSP profile never keeps one (say, carried in
+    // from the sample Excel, where the column is filled in as an example).
+    for (const a of attributes) a.assessment = '';
   }
 
   return {
@@ -1286,10 +1290,17 @@ router.post('/import', (req, res) => {
 
 
 /** A filled-in example of the Excel format, to start a sheet from. */
-router.get('/import/sample', async (_req, res) => {
+router.get('/import/sample', async (req, res) => {
+  // RP Creators, RP Approvers, the PSP Approver and the LDP Admin only.
+  if (!(await mw.canDownloadSample(req))) {
+    req.session.flashError = req.t('Only RP Creators, RP Approvers, the PSP Approver and the LDP Admin can download the sample Excel.');
+    return res.redirect('/role-profiles');
+  }
   const buffer = await sampleSheet.build();
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition', 'attachment; filename="Role profile - sample.xlsx"');
+  // Always the current format (and this year's measurability columns), never a cached copy.
+  res.setHeader('Cache-Control', 'no-store, max-age=0');
   res.send(Buffer.from(buffer));
 });
 

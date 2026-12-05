@@ -17,9 +17,14 @@
         </div>
     </div>
     <div class="rp-card-body">
-        <% if (canCreate) { %>
+        <% if (canCreate || rpCanSample) { %>
             <div class="rp-action-bar">
-                <a class="rp-btn-primary" href="/role-profiles/create"><i class="mdi mdi-plus"></i> <%= t("Create Role Profile") %></a>
+                <% if (canCreate) { %><a class="rp-btn-primary" href="/role-profiles/create"><i class="mdi mdi-plus"></i> <%= t("Create Role Profile") %></a><% } %>
+                <% if (rpCanSample) { %>
+                    <a class="rp-sample-btn" href="/role-profiles/import/sample" title="<%= t("A filled-in example of the Excel format, to start your sheet from") %>">
+                        <i class="mdi mdi-microsoft-excel"></i> <%= t("Download sample Excel") %>
+                    </a>
+                <% } %>
             </div>
         <% } %>
 

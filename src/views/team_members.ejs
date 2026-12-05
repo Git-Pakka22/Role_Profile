@@ -7,9 +7,21 @@
             <div class="rp-card-header-icon"><i class="mdi mdi-account-supervisor-outline"></i></div>
             <div>
                 <div class="rp-card-title"><%= t("Team Members") %></div>
-                <div class="rp-card-subtitle"><%= t.n('{n} team member', '{n} team members', counts.team) %><% if (open.length) { %> · <%= t.n('{n} open position', '{n} open positions', open.length) %><% } %></div>
+                <div class="rp-card-subtitle"><% if (pickedSangh) { %><%= pickedSangh.sangh_name %> · <%= t.n('{n} member', '{n} members', counts.team) %><% } else { %><%= t.n('{n} team member', '{n} team members', counts.team) %><% } %><% if (open.length) { %> · <%= t.n('{n} open position', '{n} open positions', open.length) %><% } %></div>
             </div>
         </div>
+        <% if (canPickSangh && sanghs.length) { %>
+            <form method="get" action="/team-members" class="rp-team-sangh-pick">
+                <label for="teamSanghPick"><i class="mdi mdi-account-group-outline"></i> <%= t("Sangh") %></label>
+                <select id="teamSanghPick" name="sangh" onchange="this.form.submit()">
+                    <option value=""><%= t("My team") %></option>
+                    <% sanghs.forEach((s) => { %>
+                        <option value="<%= s.sangh_code %>" <%= pickedSangh && pickedSangh.sangh_code === s.sangh_code ? 'selected' : '' %>><%= s.sangh_name %> (<%= s.program %>)</option>
+                    <% }) %>
+                </select>
+                <noscript><button type="submit" class="rp-edit-btn"><%= t("Show") %></button></noscript>
+            </form>
+        <% } %>
     </div>
     <div class="rp-card-body">
         <div class="rp-summary">
@@ -51,8 +63,12 @@
                 <%= t('Open positions are listed at the end: the person who held them is no longer active, so they are not members.') %></p>
         <% } %>
 
+        <% if (canPickSangh && !pickedSangh) { %>
+            <p class="rp-open-note"><i class="mdi mdi-information-outline"></i>
+                <%= t("As a leader you can pick any sangh above, including cross-functional ones, to read the role profiles in force there.") %></p>
+        <% } %>
         <% if (!rows.length && !open.length) { %>
-            <div class="rp-empty-inline"><%= t("Nobody is recorded in your team yet.") %></div>
+            <div class="rp-empty-inline"><%= t(pickedSangh ? "Nobody active is recorded in this sangh." : "Nobody is recorded in your team yet.") %></div>
         <% } else { %>
         <div class="table-responsive">
             <table class="display" id="teamMemberTable" style="width:100%">
