@@ -153,9 +153,18 @@ async function resignations(codes) {
     return new Map();
   }
   for (const [code, status] of out) {
-    if (String(status).toLowerCase() === 'withdrawn') out.delete(code);
-    else out.set(code, { status, pending: String(status).toLowerCase() === 'pending' });
+  const normalizedStatus = String(status).trim().toLowerCase();
+
+  if (!['pending', 'approved'].includes(normalizedStatus)) {
+    out.delete(code);
+    continue;
   }
+
+  out.set(code, {
+    status,
+    pending: normalizedStatus === 'pending',
+  });
+}
   return out;
 }
 

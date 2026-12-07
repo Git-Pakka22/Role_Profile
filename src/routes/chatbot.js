@@ -888,6 +888,127 @@ router.post("/profiles/member", async (req, res) => {
   }
 });
 
+// ---------------------------------------------------------
+// TEAM MEMBERS AND LEADERS BROWSING ANY SANGH
+// Same rules as the portal's Team Members page: everyone sees the role profiles in force
+// for their team; leaders may also pick any sangh, cross-functional ones included.
+// ---------------------------------------------------------
+
+const team = require("../models/team");
+
+function chatActor(req) {
+  return {
+    code: req.session.emp_code || "",
+    name: req.session.emp_name || "",
+    isAdmin: !!req.session.is_admin,
+    isLdpAdmin: !!req.session.is_ldp_admin,
+  };
+}
+
+/** The sanghs this person may browse: all of them for a leader; the admin's programme otherwise. */
+async function browseSanghsFor(actor) {
+  if (await team.isLeader(actor.code)) return team.browsableSanghs();
+  if (actor.isAdmin || actor.isLdpAdmin) return getAdminProfileSanghs(actor);
+  return [];
+}
+
+/** People with the role profile in force for each, ready for the chat. */
+async function withProfiles(rows) {
+  const profiles = await team.liveProfiles(rows.map((r) => r.emp_code));
+  return rows.map((r) => {
+    const p = profiles.get(r.emp_code) || null;
+    return {
+      emp_code: r.emp_code,
+      name: r.name,
+      designation: r.designation || "",
+      relation: r.relation || "",
+      profile: p ? { id: p.id, designation: p.designation, url: `/role-profiles/${p.id}/view` } : null,
+    };
+  });
+}
+
+// Everyone: their team and the role profiles in force for them.
+router.post("/team", async (req, res) => {
+  try {
+    const actor = chatActor(req);
+    if (!actor.code) return res.status(401).json({ success: false, message: "Please log in again." });
+
+    const t = await team.teamOf(actor.code, actor.name);
+    const rows = [
+      ...t.leaders.map((r) => ({ ...r, relation: "leader" })),
+      ...t.members.map((r) => ({ ...r, relation: "member" })),
+      ...t.teammates.map((r) => ({ ...r, relation: "teammate" })),
+    ];
+    const members = await withProfiles(rows);
+    return res.json({
+      success: true,
+      total: members.length,
+      members: members.filter((m) => m.profile),
+      can_pick_sangh: (await browseSanghsFor(actor)).length > 0,
+    });
+  } catch (error) {
+    console.error("Chatbot team error:", error);
+    return res.status(500).json({ success: false, message: "Unable to load your team." });
+  }
+});
+
+// Leaders (and the admins): the sanghs they may pick.
+router.post("/browse/sanghs", async (req, res) => {
+  try {
+    const actor = chatActor(req);
+    if (!actor.code) return res.status(401).json({ success: false, message: "Please log in again." });
+
+    const sanghs = await browseSanghsFor(actor);
+    if (!sanghs.length) {
+      return res.status(403).json({ success: false, message: "Only leaders can pick a Sangh." });
+    }
+    return res.json({
+      success: true,
+      sanghs: sanghs.map((s) => ({
+        sangh_code: s.sangh_code, sangh_name: s.sangh_name, program: s.program, members: s.members,
+      })),
+    });
+  } catch (error) {
+    console.error("Chatbot browse sanghs error:", error);
+    return res.status(500).json({ success: false, message: "Unable to load Sanghs." });
+  }
+});
+
+// Leaders (and the admins): the members of one sangh and the role profiles in force for them.
+router.post("/browse/sangh", async (req, res) => {
+  try {
+    const actor = chatActor(req);
+    if (!actor.code) return res.status(401).json({ success: false, message: "Please log in again." });
+
+    const sanghCode = String(req.body.sangh_code || "").trim().toUpperCase();
+    if (!sanghCode) return res.status(400).json({ success: false, message: "Please select a Sangh." });
+
+    const sangh = (await browseSanghsFor(actor))
+      .find((s) => String(s.sangh_code).trim().toUpperCase() === sanghCode);
+    if (!sangh) {
+      return res.status(403).json({ success: false, message: "You are not authorised to access this Sangh." });
+    }
+
+    const members = await withProfiles(await team.sanghMembers(sangh.sangh_code));
+    // Role profiles in force in this sangh that nobody holds right now are listed too.
+    const held = new Set(members.filter((m) => m.profile).map((m) => Number(m.profile.id)));
+    const unheld = (await roleProfile.liveInSangh(sangh.sangh_code))
+      .filter((p) => !held.has(Number(p.id)))
+      .map((p) => ({ id: p.id, designation: p.designation_name, url: `/role-profiles/${p.id}/view` }));
+
+    return res.json({
+      success: true,
+      sangh: { sangh_code: sangh.sangh_code, sangh_name: sangh.sangh_name, program: sangh.program },
+      total: members.length,
+      members: members.filter((m) => m.profile),
+      unheld,
+    });
+  } catch (error) {
+    console.error("Chatbot browse sangh error:", error);
+    return res.status(500).json({ success: false, message: "Unable to load this Sangh." });
+  }
+});
+
 ////Profile viewwww
 
 router.post("/profiles", async (req, res) => {
@@ -1788,6 +1909,104 @@ router.post("/profile/clone", async (req, res) => {
       success: false,
       message: "Unable to load the selected Role Profile.",
     });
+  }
+});
+
+// ---------------------------------------------------------
+// ROLE PROFILE UPDATE: may this person update an existing profile, and how?
+// The same rule as the Edit page; the update itself goes to /role-profiles/:id/update.
+// ---------------------------------------------------------
+
+router.post("/profile/editable", async (req, res) => {
+  try {
+    const actor = {
+      code: req.session.emp_code || "",
+      isAdmin: !!req.session.is_admin,
+      isLdpAdmin: !!req.session.is_ldp_admin,
+    };
+    if (!actor.code) {
+      return res.status(401).json({ success: false, message: "Please log in again." });
+    }
+
+    const profile = await roleProfile.find(Number(req.body.profile_id));
+    if (!profile) {
+      return res.status(404).json({ success: false, message: req.t("That role profile no longer exists.") });
+    }
+
+    // Someone who cannot even open it is still told why they cannot update it.
+    const canView = await roleProfile.canView(profile, actor.code, actor.isAdmin, actor.isLdpAdmin);
+    const url = canView ? `/role-profiles/${profile.id}` : null;
+    const status = req.t(roleProfile.statusLabel(profile));
+    if (!roleProfile.canEdit(profile, actor.code, actor.isAdmin, actor.isLdpAdmin)) {
+      const { cannotEditMessage } = require("./roleProfiles");
+      return res.json({ success: true, canEdit: false, message: cannotEditMessage(profile, req.t), status, url });
+    }
+
+    const pending = roleProfile.isPendingEdit(profile);
+    const revision = roleProfile.isRevision(profile);
+    return res.json({
+      success: true,
+      canEdit: true,
+      id: profile.id,
+      status,
+      url,
+      // How it can be saved: a pending profile keeps its place, an approved one goes for
+      // approval as the next version, a draft or a rejected one can still be a draft.
+      mode: pending ? "pending" : (revision ? "revision" : "draft"),
+      onBehalfOf: revision && !pending && profile.created_by !== actor.code
+        ? (profile.created_by_name || profile.created_by) : null,
+    });
+  } catch (error) {
+    console.error("Chatbot profile editable error:", error);
+    return res.status(500).json({ success: false, message: "Unable to check this role profile." });
+  }
+});
+
+// ---------------------------------------------------------
+// APPROVALS: the role profiles waiting on this person — the same list as the header's
+// "awaiting your approval" count. The decision itself goes to /role-profiles/:id/decide.
+// ---------------------------------------------------------
+
+router.post("/approvals", async (req, res) => {
+  try {
+    const actor = {
+      code: req.session.emp_code || "",
+      isAdmin: !!req.session.is_admin,
+      isLdpAdmin: !!req.session.is_ldp_admin,
+    };
+    if (!actor.code) {
+      return res.status(401).json({ success: false, message: "Please log in again." });
+    }
+
+    const waiting = (await roleProfile.awaiting(actor.code, actor.isAdmin, actor.isLdpAdmin))
+      .filter((p) => roleProfile.canActOn(p, actor.code, actor.isAdmin, actor.isLdpAdmin));
+
+    const profiles = [];
+    for (const p of waiting) {
+      const full = await roleProfile.fullProfile(p.id);
+      const final = roleProfile.finalApprover(p);
+      profiles.push({
+        id: p.id,
+        designation: String(p.designation_name || "").trim(),
+        sangh: p.sangh_name,
+        author: p.created_by_name || p.created_by,
+        status: req.t(roleProfile.statusLabel(p)),
+        // What approving does at this stage.
+        next: p.status === roleProfile.STATUS.PENDING_SEVAK
+          ? req.t("Approving passes it to the {approver}.", { approver: req.t(final.label) })
+          : req.t("Approving gives final approval: it becomes the version in force."),
+        mission: String(p.mission || "").trim(),
+        outcomes: full ? (full.outcomes || []).length : 0,
+        skills: full ? (full.attributes || []).length : 0,
+        revision: roleProfile.isRevision(p),
+        url: `/role-profiles/${p.id}`,
+      });
+    }
+
+    return res.json({ success: true, profiles });
+  } catch (error) {
+    console.error("Chatbot approvals error:", error);
+    return res.status(500).json({ success: false, message: "Unable to load role profiles awaiting approval." });
   }
 });
 
