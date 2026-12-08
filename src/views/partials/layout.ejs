@@ -55,7 +55,7 @@
                 <% } %>
                 <% if (rpLeads > 0 || me.isAdmin) { %>
                     <div class="rp-nav-section"><%= t("Browse") %></div>
-                    <% if (rpLeads > 0) { %><%- navItem('my-members', '/my-members', 'mdi-account-supervisor-outline', 'My Members') %><% } %>
+                    <% if (rpLeads > 0) { %><%- navItem('team-members', '/team-members', 'mdi-account-supervisor-outline', 'Team Members') %><% } %>
                     <% if (me.isAdmin) { %><%- navItem('members', '/', 'mdi-format-list-bulleted', 'Member List') %><% } %>
                 <% } %>
 
@@ -185,7 +185,12 @@
     })();
 </script>
 <%- typeof pageScript !== 'undefined' ? pageScript : '' %>
-<!-- chatbot script -->
+<!-- chatbot configuration and script -->
+    <% if (loggedIn && typeof rpChat !== 'undefined' && rpChat) { %>
+    <script>
+      window.RP_CHAT = <%- JSON.stringify(rpChat).replace(/</g, '\\u003c') %>;
+    </script>
+    <% } %>
     <script src="/js/chatbot.js"></script>
 
 </body>

@@ -1525,9 +1525,11 @@ router.get('/:id(\\d+)', async (req, res) => {
   // Live on its version in force — also while an update is going for approval.
   const live = roleProfile.isLive(profile);
   const fy = await financialYear.current();
+  // Teammates can view the role profile, but not individual assessment scores.
+  const showScores = await roleProfile.canView(profile, actor.code, actor.isAdmin, actor.isLdpAdmin);
 
   const assessments = {};
-  if (live) {
+  if (live && showScores) {
     for (const a of await assessment.forProfile(id, fy)) assessments[a.emp_code] = a;
   }
 
@@ -1572,11 +1574,12 @@ router.get('/:id(\\d+)', async (req, res) => {
     // The creator may update an approved profile at any time in the year.
     canUpdate: approved && roleProfile.canEdit(profile, actor.code, actor.isAdmin, actor.isLdpAdmin),
     assessments,
+    showScores,
     canAct: roleProfile.canActOn(profile, actor.code, actor.isAdmin, actor.isLdpAdmin),
     canEdit: roleProfile.canEdit(profile, actor.code, actor.isAdmin, actor.isLdpAdmin),
     canEditHindi: canEditHindi(profile, actor),
     hindiStatus: canEditHindi(profile, actor) ? await translation.status(id) : null,
-    history: await history.forProfile(id),
+    history: (await history.forProfile(id)).filter((h) => showScores || h.action !== history.ACTION.ASSESSED),
     historyMeta: history.META,
     statusLabels: roleProfile.STATUS_LABELS,
     S,
