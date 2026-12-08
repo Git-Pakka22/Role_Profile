@@ -306,10 +306,6 @@ async function validateSubmission(body, actor, exceptId = null, locked = null, t
       return t('LDP role profiles need at least {min} key outcomes (up to {max}) — only {n} given.',
         { min: roleProfile.MIN_OUTCOMES_LDP, max: roleProfile.MAX_OUTCOMES_LDP, n: named.length });
     }
-  } else {
-    // Assessment Mechanism is an LDP field: a PSP profile never keeps one (say, carried in
-    // from the sample Excel, where the column is filled in as an example).
-    for (const a of attributes) a.assessment = '';
   }
 
   return {
@@ -578,17 +574,6 @@ router.post('/store', async (req, res) => {
 
 
 
-/**
- * The chatbot asks for JSON; a browser form gets the usual flash message and redirect.
- * Either way the same rules and the same words apply.
- */
-const wantsJson = (req) => req.is('application/json') || String(req.get('accept') || '').includes('application/json');
-function reply(req, res, ok, message, url, extra = {}) {
-  if (wantsJson(req)) return res.status(ok ? 200 : 422).json({ success: ok, message, url, ...extra });
-  req.session[ok ? 'flashSuccess' : 'flashError'] = message;
-  return res.redirect(url);
-}
-
 /** Why someone may not edit, worded for where the profile stands. */
 function cannotEditMessage(profile, t) {
   if (profile.status === S.PENDING_SEVAK) {
@@ -667,7 +652,10 @@ async function updatePending(req, res, profile, actor) {
   const id = Number(profile.id);
   const isAuthor = profile.created_by === actor.code;
   const parsed = await validateSubmission(req.body, actor, id, profile, req.t);
-  if (typeof parsed === 'string') return reply(req, res, false, parsed, `/role-profiles/${id}/edit`);
+  if (typeof parsed === 'string') {
+    req.session.flashError = parsed;
+    return res.redirect(`/role-profiles/${id}/edit`);
+  }
 
   await roleProfile.updateProfile(id, {
     designation_name: parsed.designation,
@@ -698,20 +686,18 @@ async function updatePending(req, res, profile, actor) {
     `${actor.name} edited "${what}". It is still awaiting ${stage.label}.`,
     `role-profiles/${id}`, id, actor.code);
 
-  return reply(req, res, true, req.t('Changes saved. It is still awaiting {who}.', { who: req.t(stage.label) }),
-    `/role-profiles/${id}`, { id });
+  req.session.flashSuccess = req.t('Changes saved. It is still awaiting {who}.', { who: req.t(stage.label) });
+  return res.redirect(`/role-profiles/${id}`);
 }
 
 router.post('/:id(\\d+)/update', async (req, res) => {
   const actor = me(req);
   const id = Number(req.params.id);
   const profile = await roleProfile.find(id);
-  if (!profile) {
-    if (wantsJson(req)) return res.status(404).json({ success: false, message: req.t('That role profile no longer exists.') });
-    return gone(req, res);
-  }
+  if (!profile) return gone(req, res);
   if (!roleProfile.canEdit(profile, actor.code, actor.isAdmin, actor.isLdpAdmin)) {
-    return reply(req, res, false, cannotEditMessage(profile, req.t), `/role-profiles/${id}`);
+    req.session.flashError = cannotEditMessage(profile, req.t);
+    return res.redirect(`/role-profiles/${id}`);
   }
   if (roleProfile.isPendingEdit(profile)) return updatePending(req, res, profile, actor);
 
@@ -723,7 +709,10 @@ router.post('/:id(\\d+)/update', async (req, res) => {
   // stay the author's, and the update goes through the author's own approval chain.
   const onBehalf = revision && profile.created_by !== actor.code;
   const parsed = await validateSubmission(req.body, actor, id, onBehalf ? profile : null, req.t);
-  if (typeof parsed === 'string') return reply(req, res, false, parsed, `/role-profiles/${id}/edit`);
+  if (typeof parsed === 'string') {
+    req.session.flashError = parsed;
+    return res.redirect(`/role-profiles/${id}/edit`);
+  }
 
   const approver = await approverFor(onBehalf ? profile.created_by : actor.code, parsed.program);
   const wasRejected = profile.status === S.REJECTED;
@@ -755,10 +744,9 @@ router.post('/:id(\\d+)/update', async (req, res) => {
     (onBehalf ? `Updated by the ${roleProfile.finalApprover(profile).label} for ${profile.created_by_name || profile.created_by}. ` : '')
     + (revision && inForce ? `Revised — version ${inForce.version_no} stays in force until this is approved` : ''));
 
-  let done;
   if (isDraft) {
     await history.log(id, history.ACTION.DRAFT_SAVED, actor);
-    done = req.t('Draft saved.');
+    req.session.flashSuccess = req.t('Draft saved.');
   } else {
     await history.log(id, wasRejected ? history.ACTION.RESUBMITTED : history.ACTION.SUBMITTED, actor, routeNote(approver, header));
     await notifyPending(header, id, approver, actor);
@@ -773,11 +761,11 @@ router.post('/:id(\\d+)/update', async (req, res) => {
         ? req.t('Update submitted for {author}. It goes to {name} for approval.', { author: profile.created_by_name || profile.created_by, name: approver.name })
         : req.t('Update submitted for {author}. It goes straight to {approver} approval.', { author: profile.created_by_name || profile.created_by, approver: req.t(roleProfile.finalApprover(header).label) }))
       : submittedMessage(approver, header, req.t);
-    done = revision && inForce
+    req.session.flashSuccess = revision && inForce
       ? `${sent} ${req.t('Version {v} stays in force meanwhile, so assessments already written are untouched.', { v: inForce.version_no })}`
       : sent;
   }
-  return reply(req, res, true, done, `/role-profiles/${id}`, { id });
+  res.redirect(`/role-profiles/${id}`);
 });
 
 router.post('/:id(\\d+)/submit', async (req, res) => {
@@ -812,16 +800,14 @@ router.post('/:id(\\d+)/decide', async (req, res) => {
   const actor = me(req);
   const id = Number(req.params.id);
   const profile = await roleProfile.find(id);
-  if (!profile) return reply(req, res, false, req.t('That role profile no longer exists.'), '/role-profiles');
+  if (!profile) { req.session.flashError = req.t('That role profile no longer exists.'); return res.redirect('/role-profiles'); }
 
   if (!roleProfile.canActOn(profile, actor.code, actor.isAdmin, actor.isLdpAdmin)) {
-    return reply(req, res, false, req.t('This profile is not waiting on you.'), `/role-profiles/${id}`);
+    req.session.flashError = req.t('This profile is not waiting on you.');
+    return res.redirect(`/role-profiles/${id}`);
   }
 
   const action = String(req.body.action || '');
-  // An approver's comment when approving (the chatbot asks for one); a rejection has its reason.
-  const comment = String(req.body.comment || '').trim();
-  const withComment = (text) => (comment ? `${text}${text ? ' — ' : ''}Comment: ${comment}` : text);
   const now = roleProfile.nowStamp();
   const what = `${profile.designation_name} (${profile.sangh_name})`;
 
@@ -837,10 +823,14 @@ router.post('/:id(\\d+)/decide', async (req, res) => {
       `"${what}" was rejected by ${actor.name}.${reason ? ' Reason: ' + reason : ''}`,
       `role-profiles/${id}`, id, actor.code);
 
-    return reply(req, res, true, req.t('Role profile rejected.'), `/role-profiles/${id}`, { id });
+    req.session.flashSuccess = req.t('Role profile rejected.');
+    return res.redirect(`/role-profiles/${id}`);
   }
 
-  if (action !== 'approve') return reply(req, res, false, req.t('Unknown action.'), `/role-profiles/${id}`);
+  if (action !== 'approve') {
+    req.session.flashError = req.t('Unknown action.');
+    return res.redirect(`/role-profiles/${id}`);
+  }
 
   if (profile.status === S.PENDING_SEVAK) {
     await db.run(
@@ -848,18 +838,18 @@ router.post('/:id(\\d+)/decide', async (req, res) => {
       [S.PENDING_ADMIN, actor.code, now, now, id]
     );
     const final = roleProfile.finalApprover(profile);
-    await history.log(id, history.ACTION.SEVAK_APPROVED, actor, withComment(`Passed to the ${final.label}`));
+    await history.log(id, history.ACTION.SEVAK_APPROVED, actor, `Passed to the ${final.label}`);
     await notification.notify(final.codes, notification.TYPE.PENDING,
       `Role profile needs ${final.label} approval`,
       `"${what}" was approved by ${actor.name} and now needs your approval.`,
       `role-profiles/${id}`, id, actor.code);
     await notification.notify([profile.created_by], notification.TYPE.INFO,
       'Your role profile passed RP Approver approval',
-      `"${what}" was approved by ${actor.name} and is now with the ${final.label}.${comment ? ` Comment: ${comment}` : ''}`,
+      `"${what}" was approved by ${actor.name} and is now with the ${final.label}.`,
       `role-profiles/${id}`, id, actor.code);
 
-    return reply(req, res, true, req.t('Approved and passed to the {approver}.', { approver: req.t(final.label) }),
-      `/role-profiles/${id}`, { id });
+    req.session.flashSuccess = req.t('Approved and passed to the {approver}.', { approver: req.t(final.label) });
+    return res.redirect(`/role-profiles/${id}`);
   }
 
   await db.run(
@@ -882,22 +872,16 @@ router.post('/:id(\\d+)/decide', async (req, res) => {
   const assigned = await notifyApproved(profile, id, actor);
   const count = assigned.length;
   const final = roleProfile.finalApprover(profile).label;
-  await history.log(id, history.ACTION.ADMIN_APPROVED, actor, withComment(count
+  await history.log(id, history.ACTION.ADMIN_APPROVED, actor, count
     ? `Version ${frozen.version_no} in force for ${fy} — applies to the ${count} assigned member${count === 1 ? '' : 's'}`
-    : `Version ${frozen.version_no} in force for ${fy} — no members assigned yet`));
-  if (comment) {
-    await notification.notify([profile.created_by], notification.TYPE.INFO,
-      'A comment on your approved role profile',
-      `${actor.name} approved "${what}" and commented: ${comment}`,
-      `role-profiles/${id}`, id, actor.code);
-  }
+    : `Version ${frozen.version_no} in force for ${fy} — no members assigned yet`);
 
-  const approvedMessage = count
+  req.session.flashSuccess = count
     ? req.t.n('Approved as version {v}, in force for {fy}. It applies to the {n} member already assigned to it.',
       'Approved as version {v}, in force for {fy}. It applies to the {n} members already assigned to it.', count, { v: frozen.version_no, fy })
     : req.t('Approved as version {v}, in force for {fy}. It applies to nobody yet — the {approver} assigns members from the Members tab.',
       { v: frozen.version_no, fy, approver: req.t(final) });
-  return reply(req, res, true, approvedMessage, `/role-profiles/${id}`, { id });
+  res.redirect(`/role-profiles/${id}`);
 });
 
 /* ------------------------------------------------------ member assignment */
@@ -1290,17 +1274,10 @@ router.post('/import', (req, res) => {
 
 
 /** A filled-in example of the Excel format, to start a sheet from. */
-router.get('/import/sample', async (req, res) => {
-  // RP Creators, RP Approvers, the PSP Approver and the LDP Admin only.
-  if (!(await mw.canDownloadSample(req))) {
-    req.session.flashError = req.t('Only RP Creators, RP Approvers, the PSP Approver and the LDP Admin can download the sample Excel.');
-    return res.redirect('/role-profiles');
-  }
+router.get('/import/sample', async (_req, res) => {
   const buffer = await sampleSheet.build();
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition', 'attachment; filename="Role profile - sample.xlsx"');
-  // Always the current format (and this year's measurability columns), never a cached copy.
-  res.setHeader('Cache-Control', 'no-store, max-age=0');
   res.send(Buffer.from(buffer));
 });
 
@@ -1548,9 +1525,8 @@ router.get('/:id(\\d+)', async (req, res) => {
   // Live on its version in force — also while an update is going for approval.
   const live = roleProfile.isLive(profile);
   const fy = await financialYear.current();
-  // Someone reading it only as a teammate (or as someone the holder reports to) sees the
-  // role profile itself, not anyone's assessment scores.
-  const showScores = await roleProfile.canViewDirect(profile, actor.code, actor.isAdmin, actor.isLdpAdmin);
+  // Teammates can view the role profile, but not individual assessment scores.
+  const showScores = await roleProfile.canView(profile, actor.code, actor.isAdmin, actor.isLdpAdmin);
 
   const assessments = {};
   if (live && showScores) {
@@ -1598,14 +1574,13 @@ router.get('/:id(\\d+)', async (req, res) => {
     // The creator may update an approved profile at any time in the year.
     canUpdate: approved && roleProfile.canEdit(profile, actor.code, actor.isAdmin, actor.isLdpAdmin),
     assessments,
+    showScores,
     canAct: roleProfile.canActOn(profile, actor.code, actor.isAdmin, actor.isLdpAdmin),
     canEdit: roleProfile.canEdit(profile, actor.code, actor.isAdmin, actor.isLdpAdmin),
     canEditHindi: canEditHindi(profile, actor),
     hindiStatus: canEditHindi(profile, actor) ? await translation.status(id) : null,
-    history: (await history.forProfile(id))
-      .filter((h) => showScores || h.action !== history.ACTION.ASSESSED),
+    history: (await history.forProfile(id)).filter((h) => showScores || h.action !== history.ACTION.ASSESSED),
     historyMeta: history.META,
-    showScores,
     statusLabels: roleProfile.STATUS_LABELS,
     S,
     tab: String(req.query.tab || ''),
@@ -1688,5 +1663,3 @@ router.post('/:id(\\d+)/hindi/translate', async (req, res) => {
 });
 
 module.exports = router;
-// The chatbot words a refusal to edit the same way the Edit page does.
-module.exports.cannotEditMessage = cannotEditMessage;

@@ -247,11 +247,8 @@ async function visibleTo(empCode, isAdmin, isLdpAdmin = false) {
   return db.query(sql, [empCode, STATUS.DRAFT, empCode, STATUS.APPROVED, ACTIVE, empCode]);
 }
 
-/**
- * Same rule as visibleTo(), for one row: the author, the approvers, and the members it
- * applies to. These people also see the assessments on it.
- */
-async function canViewDirect(profile, empCode, isAdmin, isLdpAdmin = false) {
+/** Same rule as visibleTo(), for one row. */
+async function canView(profile, empCode, isAdmin, isLdpAdmin = false) {
   if (profile.created_by === empCode) return true;
   // The admin sees every profile of their programme, drafts included.
   if (isFinalApprover(profile, isAdmin, isLdpAdmin)) return true;
@@ -261,42 +258,6 @@ async function canViewDirect(profile, empCode, isAdmin, isLdpAdmin = false) {
 
   const members = await effectiveMembers(profile);
   return members.some((m) => m.emp_code === empCode);
-}
-
-/**
- * Anyone in a team may also read the live role profile of anyone else in it — their
- * leaders', their teammates' and their members' — whatever the programme (LDP included).
- */
-async function teamCanView(profile, empCode) {
-  if (!empCode || !isLive(profile)) return false;
-  const team = await require('./team').codesOf(empCode);
-  if (!team.size) return false;
-  return (await effectiveMembers(profile)).some((m) => team.has(m.emp_code));
-}
-
-/**
- * A leader may read the live role profile of any sangh — their own or a cross-functional
- * one — again without the assessment scores.
- */
-async function leaderCanView(profile, empCode) {
-  if (!empCode || !isLive(profile)) return false;
-  return require('./team').isLeader(empCode);
-}
-
-async function canView(profile, empCode, isAdmin, isLdpAdmin = false) {
-  if (await canViewDirect(profile, empCode, isAdmin, isLdpAdmin)) return true;
-  if (await leaderCanView(profile, empCode)) return true;
-  return teamCanView(profile, empCode);
-}
-
-/** Live role profiles of one sangh, newest first — what a leader browsing it may read. */
-async function liveInSangh(sanghCode) {
-  return db.query(
-    `SELECT * FROM rp_role_profiles
-     WHERE TRIM(sangh_code) = ? AND (status = ? OR admin_action_at IS NOT NULL)
-     ORDER BY designation_name ASC`,
-    [String(sanghCode || '').trim(), STATUS.APPROVED]
-  );
 }
 
 /**
@@ -401,9 +362,9 @@ function canActOn(profile, empCode, isAdmin, isLdpAdmin = false) {
  */
 async function membersWithDesignation(designationName, sanghCode = '') {
   let sql = `SELECT emp_code, name, sangh_code, sangh_name, email_id, designation
-             FROM tbl_employee e
+             FROM tbl_employee
              WHERE status = ?
-               AND TRIM(designation) = ? AND ${scope.personCondition('e')}`;
+               AND TRIM(designation) = ?`;
   const params = [ACTIVE, String(designationName).trim()];
   if (String(sanghCode).trim() !== '') {
     sql += ' AND sangh_code = ?';
@@ -477,32 +438,107 @@ async function assignedNames(profiles) {
 
 
 async function assignMembers(profileId, empCodes, actor) {
-  const codes = [...new Set(empCodes.map((c) => String(c).trim()).filter(Boolean))];
+  const codes = [
+    ...new Set(
+      empCodes.map((c) => String(c).trim()).filter(Boolean)
+    ),
+  ];
+
   if (!codes.length) return [];
 
-  const rows = await db.query(
-    `SELECT emp_code, name FROM tbl_employee WHERE emp_code IN (?) AND status = ?`,
-    [codes, ACTIVE]
-  );
-  const existing = (await db.query(
-    'SELECT emp_code FROM rp_role_profile_members WHERE role_profile_id = ?',
-    [profileId]
-  )).map((r) => r.emp_code);
+  try {
+    return await db.transaction(async (conn) => {
+      // Lock and verify the selected Role Profile.
+      const [profiles] = await conn.query(
+        `SELECT id, sangh_code
+         FROM rp_role_profiles
+         WHERE id = ?
+         FOR UPDATE`,
+        [profileId]
+      );
 
-  const added = [];
-  const now = nowStamp();
-  for (const row of rows) {
-    if (existing.includes(row.emp_code)) continue;
-    await db.run(
-      `INSERT INTO rp_role_profile_members
-         (role_profile_id, emp_code, member_name, assigned_by, assigned_by_name, assigned_at)
-       VALUES (?,?,?,?,?,?)`,
-      [profileId, row.emp_code, row.name, actor.code || '', actor.name || '', now]
-    );
-    added.push({ emp_code: row.emp_code, name: row.name });
+      const profile = profiles[0];
+
+      if (!profile) {
+        throw new Error("Role Profile not found.");
+      }
+
+      // Lock active employees in a consistent order.
+      const [employees] = await conn.query(
+        `SELECT emp_code, name
+         FROM tbl_employee
+         WHERE emp_code IN (?)
+           AND status = ?
+           AND sangh_code = ?
+         ORDER BY emp_code
+         FOR UPDATE`,
+        [codes, ACTIVE, profile.sangh_code]
+      );
+
+      if (employees.length !== codes.length) {
+        throw new Error(
+          "Some selected employees are inactive, belong to another Sangh, or no longer exist."
+        );
+      }
+
+      // Check assignments across ALL Role Profiles.
+      const [existing] = await conn.query(
+        `SELECT emp_code
+         FROM rp_role_profile_members
+         WHERE emp_code IN (?)`,
+        [codes]
+      );
+
+      if (existing.length) {
+        const assignedCodes = existing.map(
+          (r) => r.emp_code
+        );
+
+        throw new Error(
+          `These employees are already assigned to a Role Profile: ${assignedCodes.join(", ")}. Unassign them first.`
+        );
+      }
+
+      const added = [];
+      const now = nowStamp();
+
+      for (const employee of employees) {
+        await conn.query(
+          `INSERT INTO rp_role_profile_members
+            (role_profile_id, emp_code, member_name,
+             assigned_by, assigned_by_name, assigned_at)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          [
+            profileId,
+            employee.emp_code,
+            employee.name,
+            actor.code || "",
+            actor.name || "",
+            now,
+          ]
+        );
+
+        added.push({
+          emp_code: employee.emp_code,
+          name: employee.name,
+        });
+      }
+
+      return added;
+    });
+  } catch (error) {
+    if (error.code === "ER_DUP_ENTRY") {
+      throw new Error(
+        "One or more employees have already been assigned to another Role Profile. Please refresh the member list."
+      );
+    }
+
+    throw error;
   }
-  return added;
 }
+
+
+
 
 async function assignChatbotMembers(profileId, empCodes, actor) {
   const codes = [
@@ -672,9 +708,9 @@ async function assignableMembers(profile) {
   }
 
   const rows = await db.query(
-    `SELECT emp_code, name, designation FROM tbl_employee e
+    `SELECT emp_code, name, designation FROM tbl_employee
      WHERE status = ?
-       AND sangh_code = ? AND TRIM(name) <> '' AND ${scope.personCondition('e')}
+       AND sangh_code = ? AND TRIM(name) <> ''
      ORDER BY (TRIM(designation) = TRIM(?)) DESC, name ASC`,
     [ACTIVE, profile.sangh_code, profile.designation_name]
   );
@@ -704,7 +740,6 @@ async function unassignedMembersBySangh(sanghCode) {
      WHERE e.status = ?
        AND e.sangh_code = ?
        AND TRIM(e.name) <> ''
-       AND ${scope.personCondition('e')}
        AND NOT EXISTS (
          SELECT 1
          FROM rp_role_profile_members m
@@ -730,7 +765,7 @@ async function activeMembersBySangh(sanghCode) {
        ON m.emp_code = e.emp_code
      INNER JOIN rp_role_profiles p
        ON p.id = m.role_profile_id
-     WHERE e.status = ? AND ${scope.personCondition('e')}
+     WHERE e.status = ?
        AND e.sangh_code = ?
        AND TRIM(e.name) <> ''
        AND (p.status = ? OR p.admin_action_at IS NOT NULL)
@@ -859,7 +894,7 @@ async function designationExists(sanghInput, designationInput) {
   return db.first(
     `SELECT TRIM(e.designation) AS designation, e.sangh_code, e.sangh_name, COUNT(*) AS members
      FROM tbl_employee e
-     WHERE e.status = ? AND LOWER(TRIM(e.designation)) = ?${sanghClause} AND ${scope.personCondition('e')}
+     WHERE e.status = ? AND LOWER(TRIM(e.designation)) = ?${sanghClause}
      GROUP BY TRIM(e.designation), e.sangh_code, e.sangh_name
      ORDER BY members DESC LIMIT 1`,
     params
@@ -880,7 +915,7 @@ async function allSanghs() {
             COALESCE(MAX(NULLIF(TRIM(e.sangh_name), '')), e.sangh_code) AS sangh_name,
             COUNT(*) AS members
      FROM tbl_employee e
-     WHERE e.status = ? AND TRIM(e.sangh_code) <> '' AND ${scope.personCondition('e')}
+     WHERE e.status = ? AND TRIM(e.sangh_code) <> ''
      GROUP BY e.sangh_code
      ORDER BY sangh_name ASC`,
     [ACTIVE]
@@ -927,8 +962,8 @@ async function designationChoices(empCode, personName = '', sanghCode = '', reac
     // BINARY keeps "Accounts Lead" and "Accounts lead" apart, so the spelling current
     // holders use comes first and is the one kept below.
     ...(await db.query(
-      `SELECT sangh_code, TRIM(designation) AS designation, MAX(status = ?) AS active FROM tbl_employee e
-       WHERE sangh_code IN (?) AND TRIM(designation) <> '' AND ${scope.personCondition('e')}
+      `SELECT sangh_code, TRIM(designation) AS designation, MAX(status = ?) AS active FROM tbl_employee
+       WHERE sangh_code IN (?) AND TRIM(designation) <> ''
        GROUP BY sangh_code, BINARY TRIM(designation)
        ORDER BY active DESC, COUNT(*) DESC`, [ACTIVE, sanghs])),
     ...(await db.query(
@@ -1002,8 +1037,8 @@ async function designationOverview(sanghCodes) {
   if (!sanghCodes.length) return [];
   const held = await db.query(
     `SELECT sangh_code, TRIM(designation) AS designation, SUM(status = ?) AS active
-     FROM tbl_employee e
-     WHERE sangh_code IN (?) AND TRIM(designation) <> '' AND ${scope.personCondition('e')}
+     FROM tbl_employee
+     WHERE sangh_code IN (?) AND TRIM(designation) <> ''
      GROUP BY sangh_code, BINARY TRIM(designation)
      ORDER BY active DESC`, [ACTIVE, sanghCodes]);
   const created = await db.query(
@@ -1052,7 +1087,6 @@ async function designationsForLeader(empCode, personName = '', sanghCode = '') {
      FROM tbl_employee e
      WHERE e.status = ?
        AND TRIM(e.designation) <> '' AND TRIM(e.sangh_code) <> ''
-       AND ${scope.personCondition('e')}
        AND ${leaderPredicate()}${extra}
      GROUP BY e.sangh_code, designation
      ORDER BY members DESC, designation ASC`,
@@ -1071,7 +1105,7 @@ module.exports = {
   MIN_OUTCOMES_LDP, MAX_OUTCOMES_LDP, PROGRAM,
   STATUS, STATUS_LABELS,
   createProfile, updateProfile, find, fullProfile,
-  visibleTo, canView, canViewDirect, leaderCanView, liveInSangh, canEdit, isLive, hasPendingUpdate, skippedRpApprover, finalApprover, isFinalApprover, statusLabel, isPendingEdit, canSubmit, isRevision, awaiting, canActOn,
+  visibleTo, canView, canEdit, isLive, hasPendingUpdate, skippedRpApprover, finalApprover, isFinalApprover, statusLabel, isPendingEdit, canSubmit, isRevision, awaiting, canActOn,
   membersWithDesignation, explicitMembers, effectiveMembers, assignedNames, profileForMember, assignMembers,  assignChatbotMembers, assignedMemberName, unassignMember, assignableMembers,unassignedMembersBySangh,
   activeMembersBySangh, openDesignation , sanghsForLeader, designationsForLeader, takenDesignations, profileForDesignation,
   lookupByDesignation, designationExists, designationChoices, knownDesignation, createDesignation,

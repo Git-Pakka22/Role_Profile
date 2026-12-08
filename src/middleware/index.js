@@ -221,6 +221,28 @@ async function viewLocals(req, res, next) {
     res.locals.rpLeads = 0;
   }
 
+  // Chatbot visibility and menu permissions for the signed-in user.
+  res.locals.rpChat = null;
+  if (req.session.logged_in) {
+    const canBrowse = !!(me.isAdmin || me.isLdpAdmin || res.locals.rpIsLeader);
+    const designationSanghs = await roleProfile.sanghsFor(me.code, me.name, {
+      psp: me.isAdmin,
+      ldp: me.isLdpAdmin,
+    });
+
+    res.locals.rpChat = {
+      key: res.locals.chatKey,
+      canCreate: !!(me.isAdmin || me.isLdpAdmin || res.locals.rpLeads > 0),
+      canSample: !!res.locals.rpCanSample,
+      canDesignate: designationSanghs.length > 0,
+      canAssign: !!(me.isAdmin || me.isLdpAdmin),
+      canBrowse,
+      canPickSangh: canBrowse,
+      canApprove: res.locals.rpPending > 0,
+      pending: res.locals.rpPending,
+    };
+  }
+
   next();
 }
 
